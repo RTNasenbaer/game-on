@@ -57,7 +57,7 @@ export default function Matches() {
       {list.length === 0 ? (
         <p className="rounded-2xl bg-board p-6 text-wire">{t('matches.none')}</p>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-2 3xl:grid-cols-4">
           {list.map((m, i) => {
             const head = i === 0 || list[i - 1].start_time !== m.start_time || list[i - 1].round !== m.round
             return (

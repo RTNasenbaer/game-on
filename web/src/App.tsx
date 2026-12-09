@@ -25,7 +25,7 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="pt-safe sticky top-0 z-30 border-b hairline bg-felt/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl 3xl:max-w-[1720px] items-center justify-between gap-3 px-4 py-3">
           <NavLink to="/" aria-label={t('app.home')}><Logo /></NavLink>
           <nav className="hidden gap-1 md:flex" aria-label={t('nav.main')}>
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end className={item}>{t(n.key)}</NavLink>)}
@@ -39,7 +39,7 @@ function Shell() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 md:pb-12">
+      <main className="mx-auto max-w-6xl 3xl:max-w-[1720px] px-4 pt-6 pb-28 md:pb-12">
         {error && <p role="alert" className="mb-4 rounded-xl bg-treble/20 p-3 text-sm">{t(error)}</p>}
         {!ready ? <p className="text-wire">{t('app.loading')}</p> : (
           <Routes>
