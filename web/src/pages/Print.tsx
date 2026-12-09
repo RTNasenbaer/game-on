@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { PrintBracket, type PrintMode } from '../components/PrintBracket'
 import { svgToPdf } from '../lib/pdf'
+import { isNative, sharePdf } from '../lib/native'
 import { useI18n, type Key } from '../lib/i18n'
 
 const MODES: { id: PrintMode; label: Key; hint: Key; file: Key }[] = [
@@ -34,8 +35,10 @@ export default function Print() {
     if (!svg.current) return
     setBusy(true); setErr(null)
     try {
-      const { save } = await svgToPdf(svg.current, format, `${t('print.file')}-${t(current.file)}-${format.toUpperCase()}.pdf`, t('sheetp.pdfTitle'))
-      save()
+      const filename = `${t('print.file')}-${t(current.file)}-${format.toUpperCase()}.pdf`
+      const { save, blob } = await svgToPdf(svg.current, format, filename, t('sheetp.pdfTitle'))
+      if (isNative) await sharePdf(blob, filename, t('sheetp.pdfTitle'))
+      else save()
     } catch {
       setErr(t('print.fail'))
     }
@@ -79,9 +82,9 @@ export default function Print() {
 
         <div className="mb-6 flex flex-wrap gap-3">
           <button onClick={download} disabled={busy} className="rounded-xl bg-treble px-5 py-3 font-bold text-white disabled:opacity-50">
-            {busy ? t('print.generating') : t('print.download')}
+            {busy ? t('print.generating') : isNative ? t('print.share') : t('print.download')}
           </button>
-          <button onClick={() => window.print()} className="rounded-xl px-5 py-3 font-bold ring-1 ring-wire/50">{t('print.print')}</button>
+          {!isNative && <button onClick={() => window.print()} className="rounded-xl px-5 py-3 font-bold ring-1 ring-wire/50">{t('print.print')}</button>}
         </div>
         {err && <p role="alert" className="mb-4 text-sm font-semibold text-miss">{err}</p>}
       </div>

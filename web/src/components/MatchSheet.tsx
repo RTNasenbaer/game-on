@@ -7,6 +7,7 @@ import { fmtCountdown, fmtDay, fmtTime, matchState, roundKey, roundMult, scoreOp
 import { useI18n } from '../lib/i18n'
 import { countryName } from '../lib/flags'
 import { Avatar } from './Avatar'
+import { pushBackHandler } from '../lib/native'
 
 type OtherTip = { user_id: string; winner: string; s1: number | null; s2: number | null; name: string }
 
@@ -47,7 +48,8 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
     document.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     dialog.current?.focus()
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
+    const popBack = pushBackHandler(onClose)
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = ''; popBack() }
   }, [onClose])
 
   // Fremde Tipps sind erst nach Tippschluss sichtbar (wird serverseitig durchgesetzt).

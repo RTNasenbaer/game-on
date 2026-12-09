@@ -6,6 +6,9 @@ import '@fontsource/big-shoulders-display/latin-900'
 import '@fontsource-variable/public-sans'
 import './index.css'
 import App from './App.tsx'
+import { initNative } from './lib/native'
+
+initNative()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
