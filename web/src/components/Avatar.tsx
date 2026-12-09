@@ -2,6 +2,7 @@ import 'flag-icons/css/flag-icons.min.css'
 import { useState } from 'react'
 import type { Player } from '../lib/types'
 import { countryName, flagCode } from '../lib/flags'
+import { useI18n } from '../lib/i18n'
 
 const initials = (name: string) => {
   const parts = name.split(' ').filter((p) => !/^(van|de|der|den|von)$/.test(p))
@@ -13,6 +14,7 @@ const FLAG = { xs: 'hidden', sm: 'w-4 h-3', md: 'w-[18px] h-[13px]', lg: 'w-7 h-
 
 export function Avatar({ player, size = 'md' }: { player: Player | null | undefined; size?: keyof typeof SIZES }) {
   const [broken, setBroken] = useState(false)
+  const { lang } = useI18n()
   const flag = flagCode(player?.country ?? null)
   return (
     <span className={`relative inline-grid place-items-center shrink-0 rounded-full font-display font-extrabold ${SIZES[size]}`}
@@ -25,7 +27,7 @@ export function Avatar({ player, size = 'md' }: { player: Player | null | undefi
       )}
       {flag && size !== 'xs' && (
         <span className={`absolute -right-1 -bottom-0.5 overflow-hidden rounded-[3px] shadow-[0_0_0_2px_var(--color-felt)] ${FLAG[size]}`}
-          role="img" aria-label={countryName(player!.country)}>
+          role="img" aria-label={countryName(player!.country, lang)}>
           <span className={`fi fi-${flag} block! size-full! bg-cover`} />
         </span>
       )}

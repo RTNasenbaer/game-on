@@ -3,32 +3,50 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { BRACKET_POINTS } from '../lib/darts'
+import { useI18n } from '../lib/i18n'
 
 const input = 'w-full rounded-xl bg-board px-4 py-3 ring-1 ring-white/10 placeholder:text-wire/60 focus:ring-bull outline-none'
 
 function Rules() {
+  const { t } = useI18n()
   return (
     <section className="mt-10 max-w-xl">
-      <h2 className="mb-3 font-display text-3xl font-extrabold">So gibt's Punkte</h2>
+      <h2 className="mb-3 font-display text-3xl font-extrabold">{t('rules.title')}</h2>
       <div className="space-y-4 text-sm text-wire">
-        <p><b className="text-chalk">Spieltipp.</b> Tippe vor jeder Session Sieger und auf Wunsch das Satzergebnis. Bis zum Beginn der Session kannst du alles ändern, danach ist der Tipp gesperrt.</p>
+        <p><b className="text-chalk">{t('rules.matchTitle')}</b> {t('rules.match')}</p>
         <table className="w-full text-left">
-          <thead><tr className="text-chalk"><th className="py-1 font-semibold">Runde</th><th className="font-semibold">Sieger</th><th className="font-semibold">Exakt extra</th></tr></thead>
+          <thead><tr className="text-chalk"><th className="py-1 font-semibold">{t('rules.round')}</th><th className="font-semibold">{t('rules.winner')}</th><th className="font-semibold">{t('rules.exact')}</th></tr></thead>
           <tbody className="tabular">
-            <tr className="border-t hairline"><td className="py-1">1. bis 3. Runde</td><td>2</td><td>+3</td></tr>
-            <tr className="border-t hairline"><td className="py-1">Achtel- und Viertelfinale</td><td>4</td><td>+6</td></tr>
-            <tr className="border-t hairline"><td className="py-1">Halbfinale und Finale</td><td>6</td><td>+9</td></tr>
+            <tr className="border-t hairline"><td className="py-1">{t('rules.r13')}</td><td>2</td><td>+3</td></tr>
+            <tr className="border-t hairline"><td className="py-1">{t('rules.r45')}</td><td>4</td><td>+6</td></tr>
+            <tr className="border-t hairline"><td className="py-1">{t('rules.r67')}</td><td>6</td><td>+9</td></tr>
           </tbody>
         </table>
-        <p><b className="text-chalk">Tipp-Baum.</b> Fülle vor Turnierstart den ganzen Baum bis zum Weltmeister aus. Für jeden richtig vorhergesagten Sieger gibt es je nach Runde {BRACKET_POINTS.slice(1).join(', ')} Punkte. Der richtige Weltmeister bringt also 12.</p>
-        <p>Die Tipps der anderen siehst du erst, wenn das Spiel gesperrt ist. So kann niemand abschreiben.</p>
+        <p><b className="text-chalk">{t('rules.bracketTitle')}</b> {t('rules.bracket', { pts: BRACKET_POINTS.slice(1).join(', ') })}</p>
+        <p>{t('rules.hidden')}</p>
       </div>
     </section>
   )
 }
 
+function LanguageChoice() {
+  const { lang, setLang, t } = useI18n()
+  return (
+    <div className="mt-8">
+      <div className="mb-2 text-sm text-wire">{t('acc.language')}</div>
+      <div className="flex gap-2" role="radiogroup" aria-label={t('acc.language')}>
+        {([['de', 'Deutsch'], ['en', 'English']] as const).map(([l, label]) => (
+          <button key={l} role="radio" aria-checked={lang === l} onClick={() => setLang(l)}
+            className={`rounded-xl px-3.5 py-2 text-sm font-semibold ${lang === l ? 'bg-chalk text-felt' : 'bg-board'}`}>{label}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function Account() {
   const { session, displayName, refreshProfile } = useStore()
+  const { t } = useI18n()
   const nav = useNavigate()
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [email, setEmail] = useState('')
@@ -50,12 +68,12 @@ export default function Account() {
     if (mode === 'signup') {
       const { error } = await supabase.auth.signUp({ email, password, options: { data: { display_name: name.trim() } } })
       setBusy(false)
-      if (error) setMsg({ ok: false, text: error.message.includes('registered') ? 'Diese E-Mail ist schon registriert. Melde dich an.' : error.message.includes('Password') ? 'Das Passwort braucht mindestens 6 Zeichen.' : 'Registrierung fehlgeschlagen. Prüfe deine Angaben.' })
+      if (error) setMsg({ ok: false, text: error.message.includes('registered') ? t('acc.emailTaken') : error.message.includes('Password') ? t('acc.pwShort') : t('acc.signupFailed') })
       else afterLogin()
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       setBusy(false)
-      if (error) setMsg({ ok: false, text: 'E-Mail oder Passwort stimmt nicht.' })
+      if (error) setMsg({ ok: false, text: t('acc.loginFailed') })
       else afterLogin()
     }
   }
@@ -63,24 +81,25 @@ export default function Account() {
   const saveName = async (e: React.FormEvent) => {
     e.preventDefault()
     const { error } = await supabase.from('profiles').update({ display_name: name.trim() }).eq('id', session!.user.id)
-    setMsg(error ? { ok: false, text: 'Der Name braucht 2 bis 24 Zeichen.' } : { ok: true, text: 'Name gespeichert' })
+    setMsg(error ? { ok: false, text: t('acc.nameInvalid') } : { ok: true, text: t('acc.nameSaved') })
     refreshProfile()
   }
 
   if (session) {
     return (
       <div>
-        <h1 className="mb-6 font-display text-5xl leading-none font-black">Konto</h1>
+        <h1 className="mb-6 font-display text-5xl leading-none font-black">{t('acc.title')}</h1>
         <form onSubmit={saveName} className="max-w-sm space-y-3">
-          <label className="block text-sm text-wire" htmlFor="dn">Dein Name in der Rangliste</label>
+          <label className="block text-sm text-wire" htmlFor="dn">{t('acc.nameLabel')}</label>
           <input id="dn" className={input} value={name} onChange={(e) => setName(e.target.value)} minLength={2} maxLength={24} required />
           <div className="flex gap-2">
-            <button className="rounded-xl bg-chalk px-4 py-2.5 font-bold text-felt">Name speichern</button>
-            <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-xl px-4 py-2.5 text-wire ring-1 ring-wire/40">Abmelden</button>
+            <button className="rounded-xl bg-chalk px-4 py-2.5 font-bold text-felt">{t('acc.saveName')}</button>
+            <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-xl px-4 py-2.5 text-wire ring-1 ring-wire/40">{t('acc.logout')}</button>
           </div>
-          <p className="text-xs text-wire">Angemeldet als {session.user.email}</p>
+          <p className="text-xs text-wire">{t('acc.loggedInAs', { email: session.user.email ?? '' })}</p>
           {msg && <p role="status" className={`text-sm font-semibold ${msg.ok ? 'text-double' : 'text-miss'}`}>{msg.text}</p>}
         </form>
+        <LanguageChoice />
         <Rules />
       </div>
     )
@@ -88,22 +107,23 @@ export default function Account() {
 
   return (
     <div>
-      <h1 className="mb-2 font-display text-5xl leading-none font-black">{mode === 'login' ? 'Anmelden' : 'Registrieren'}</h1>
-      <p className="mb-6 text-wire">{mode === 'login' ? 'Schön, dass du wieder da bist.' : 'Ein Konto reicht für Website und App.'}</p>
+      <h1 className="mb-2 font-display text-5xl leading-none font-black">{mode === 'login' ? t('acc.login') : t('acc.signup')}</h1>
+      <p className="mb-6 text-wire">{mode === 'login' ? t('acc.welcomeBack') : t('acc.oneAccount')}</p>
       <form onSubmit={submit} className="max-w-sm space-y-3">
         {mode === 'signup' && (
-          <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder="Name in der Rangliste" minLength={2} maxLength={24} required autoComplete="nickname" />
+          <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('acc.namePh')} minLength={2} maxLength={24} required autoComplete="nickname" />
         )}
-        <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="E-Mail" required autoComplete="email" />
-        <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Passwort (mind. 6 Zeichen)" minLength={6} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+        <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('acc.email')} required autoComplete="email" />
+        <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('acc.passwordPh')} minLength={6} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
         <button disabled={busy} className="w-full rounded-xl bg-treble px-5 py-3 font-bold text-white disabled:opacity-50">
-          {busy ? 'Moment …' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'}
+          {busy ? t('acc.wait') : mode === 'login' ? t('acc.login') : t('acc.create')}
         </button>
         {msg && <p role="alert" className={`text-sm font-semibold ${msg.ok ? 'text-double' : 'text-miss'}`}>{msg.text}</p>}
         <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMsg(null) }} className="text-sm text-wire underline">
-          {mode === 'login' ? 'Noch kein Konto? Jetzt registrieren' : 'Schon ein Konto? Anmelden'}
+          {mode === 'login' ? t('acc.toSignup') : t('acc.toLogin')}
         </button>
       </form>
+      <LanguageChoice />
       <Rules />
     </div>
   )

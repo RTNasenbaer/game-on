@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import type { Match, Picks, Player } from '../lib/types'
-import { matchId, ROUND_NAMES, shortName } from '../lib/darts'
+import { matchId, roundKey, shortName } from '../lib/darts'
+import { useI18n } from '../lib/i18n'
 
 export type PrintMode = 'empty' | 'results' | 'picks'
 
@@ -48,6 +49,7 @@ function slotInfo(c: number, g: number) {
 const fit = (name: string, width: number, size: number) => (name.length * size * 0.52 > width ? shortName(name) : name)
 
 export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBracket({ mode, matches, players, picks, ownerName }, ref) {
+  const { t, locale } = useI18n()
   const els: React.ReactNode[] = []
 
   const playerOn = (c: number, g: number): { name: string; seed?: number | null; score?: number | null; state?: 'ok' | 'no' | null } | null => {
@@ -115,7 +117,7 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
       // Rundenname über der Spalte
       els.push(
         <text key={`h${side}-${c}`} x={(x1 + x2) / 2} y={TOP - 3} fontSize={3.4} fontFamily={DISPLAY} fontWeight={800}
-          textAnchor="middle" fill={INK}>{ROUND_NAMES[c + 1]}</text>,
+          textAnchor="middle" fill={INK}>{t(roundKey(c + 1))}</text>,
       )
     }
   }
@@ -126,8 +128,8 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
   const fl = CENTER_L, fr = CENTER_R, mid = W / 2
   els.push(<line key="fL" x1={fl} x2={mid - 2} y1={finalY} y2={finalY} stroke={INK} strokeWidth={0.25} />)
   els.push(<line key="fR" x1={mid + 2} x2={fr} y1={finalY} y2={finalY} stroke={INK} strokeWidth={0.25} />)
-  els.push(<text key="fH" x={mid} y={finalY - 9} fontSize={4.2} fontFamily={DISPLAY} fontWeight={800} textAnchor="middle" fill={INK}>Finale</text>)
-  els.push(<text key="fB" x={mid} y={finalY - 5.5} fontSize={2.2} fontFamily={FONT} textAnchor="middle" fill={MUTED}>Best of 13 Sätze · So, 3.1.</text>)
+  els.push(<text key="fH" x={mid} y={finalY - 9} fontSize={4.2} fontFamily={DISPLAY} fontWeight={800} textAnchor="middle" fill={INK}>{t('round.7')}</text>)
+  els.push(<text key="fB" x={mid} y={finalY - 5.5} fontSize={2.2} fontFamily={FONT} textAnchor="middle" fill={MUTED}>{t('sheetp.finalInfo')}</text>)
   const finalInfo = (g: 0 | 1) => {
     if (mode === 'empty') return null
     const m = matches.get('R7-01')
@@ -148,11 +150,11 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
   const champ = champId ? players.get(champId)?.name : null
   const boxY = finalY + 10
   els.push(<rect key="cb" x={fl + 2} y={boxY} width={fr - fl - 4} height={16} rx={2} fill="none" stroke={RED} strokeWidth={0.5} />)
-  els.push(<text key="ch" x={mid} y={boxY + 5} fontSize={3.2} fontFamily={DISPLAY} fontWeight={800} textAnchor="middle" fill={RED}>Weltmeister</text>)
+  els.push(<text key="ch" x={mid} y={boxY + 5} fontSize={3.2} fontFamily={DISPLAY} fontWeight={800} textAnchor="middle" fill={RED}>{t('bracket.champion')}</text>)
   if (champ) els.push(<text key="cn" x={mid} y={boxY + 11.5} fontSize={4} fontFamily={FONT} fontWeight={700} textAnchor="middle" fill={INK}>{fit(champ, fr - fl - 8, 4)}</text>)
 
   // Kopf
-  const subtitle = mode === 'empty' ? 'Turnierbaum zum Ausfüllen' : mode === 'results' ? `Ergebnisse, Stand ${new Date().toLocaleDateString('de-DE')}` : 'Mein Tipp-Baum'
+  const subtitle = mode === 'empty' ? t('sheetp.empty') : mode === 'results' ? t('sheetp.results', { d: new Date().toLocaleDateString(locale) }) : t('sheetp.picks')
 
   return (
     <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${W} ${H}`} width={`${W}mm`} height={`${H}mm`} className="print-svg">
@@ -164,18 +166,18 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
         <circle cx="32" cy="32" r="6" fill={INK} />
       </g>
       <text x={M + 13} y={M + 6} fontSize={8} fontFamily={DISPLAY} fontWeight={900} fill={INK}>Game On!</text>
-      <text x={M + 13} y={M + 10.5} fontSize={3} fontFamily={FONT} fill={MUTED}>Darts-WM 2026/27 · Alexandra Palace · {subtitle}</text>
+      <text x={M + 13} y={M + 10.5} fontSize={3} fontFamily={FONT} fill={MUTED}>{t('sheetp.event')} · {subtitle}</text>
       <text x={W - M} y={M + 6} fontSize={3.2} fontFamily={FONT} textAnchor="end" fill={INK}>
-        {mode === 'picks' && ownerName ? `Tipps von ${ownerName}` : 'Name: ______________________________'}
+        {mode === 'picks' && ownerName ? t('sheetp.by', { n: ownerName }) : t('sheetp.name')}
       </text>
       {mode === 'picks' && (
         <text x={W - M} y={M + 10.5} fontSize={2.4} fontFamily={FONT} textAnchor="end" fill={MUTED}>
-          grün = richtig getippt · rot durchgestrichen = ausgeschieden
+          {t('sheetp.legend')}
         </text>
       )}
       {els}
       <text x={mid} y={H - 3.5} fontSize={2.2} fontFamily={FONT} textAnchor="middle" fill={MUTED}>
-        rtnasenbaer.github.io/game-on · Daten: Wikipedia (CC BY-SA)
+        rtnasenbaer.github.io/game-on · {t('sheetp.data')}
       </text>
     </svg>
   )

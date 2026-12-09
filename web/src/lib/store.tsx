@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { useI18n } from './i18n'
 import type { Match, Picks, Player, Tip } from './types'
 
 type Store = {
   ready: boolean
-  error: string | null
+  error: 'err.players' | 'err.matches' | null
   session: Session | null
   displayName: string | null
   players: Map<string, Player>
@@ -30,7 +31,7 @@ export function useStore() {
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<'err.players' | 'err.matches' | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [displayName, setDisplayName] = useState<string | null>(null)
   const [players, setPlayers] = useState(new Map<string, Player>())
@@ -39,10 +40,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [picks, setPicks] = useState<Picks>({})
   const [bracketLock, setBracketLock] = useState<string | null>(null)
   const [now, setNow] = useState(Date.now())
+  const { t } = useI18n()
 
   const loadMatches = useCallback(async () => {
     const { data, error } = await supabase.from('matches').select('*').order('id')
-    if (error) { setError('Spiele konnten nicht geladen werden. Prüfe deine Internetverbindung.'); return }
+    if (error) { setError('err.matches'); return }
     setMatches(new Map((data as Match[]).map((m) => [m.id, m])))
   }, [])
 
@@ -56,7 +58,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         supabase.from('app_settings').select('value').eq('key', 'bracket_lock').maybeSingle(),
       ])
       if (!alive) return
-      if (p.error) setError('Spieler konnten nicht geladen werden. Prüfe deine Internetverbindung.')
+      if (p.error) setError('err.players')
       else setPlayers(new Map((p.data as Player[]).map((x) => [x.id, x])))
       if (s.data) setBracketLock(s.data.value as string)
       setReady(true)
@@ -108,34 +110,34 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })
   }, [session, refreshProfile])
 
-  const saveTip = useCallback(async (t: Tip) => {
-    if (!session) return 'Bitte zuerst anmelden.'
-    const prev = tips.get(t.match_id)
-    setTips((m) => new Map(m).set(t.match_id, t))
-    const { error } = await supabase.from('tips').upsert({ ...t, user_id: session.user.id })
+  const saveTip = useCallback(async (tip: Tip) => {
+    if (!session) return t('tip.loginFirst')
+    const prev = tips.get(tip.match_id)
+    setTips((m) => new Map(m).set(tip.match_id, tip))
+    const { error } = await supabase.from('tips').upsert({ ...tip, user_id: session.user.id })
     if (error) {
-      setTips((m) => { const n = new Map(m); if (prev) n.set(t.match_id, prev); else n.delete(t.match_id); return n })
-      return error.code === '42501' ? 'Tippen ist für dieses Spiel nicht mehr möglich.' : 'Tipp nicht gespeichert. Versuch es noch einmal.'
+      setTips((m) => { const n = new Map(m); if (prev) n.set(tip.match_id, prev); else n.delete(tip.match_id); return n })
+      return error.code === '42501' ? t('tip.locked') : t('tip.failed')
     }
     return null
-  }, [session, tips])
+  }, [session, tips, t])
 
   const deleteTip = useCallback(async (matchId: string) => {
-    if (!session) return 'Bitte zuerst anmelden.'
+    if (!session) return t('tip.loginFirst')
     const { error } = await supabase.from('tips').delete().eq('user_id', session.user.id).eq('match_id', matchId)
-    if (error) return 'Tipp konnte nicht entfernt werden.'
+    if (error) return t('tip.removeFailed')
     setTips((m) => { const n = new Map(m); n.delete(matchId); return n })
     return null
-  }, [session])
+  }, [session, t])
 
   const savePicks = useCallback(async (p: Picks) => {
-    if (!session) return 'Bitte zuerst anmelden.'
+    if (!session) return t('tip.loginFirst')
     const prev = picks
     setPicks(p)
     const { error } = await supabase.from('brackets').upsert({ user_id: session.user.id, picks: p })
-    if (error) { setPicks(prev); return 'Der Tipp-Baum ist gesperrt oder konnte nicht gespeichert werden.' }
+    if (error) { setPicks(prev); return t('bracket.saveFailed') }
     return null
-  }, [session, picks])
+  }, [session, picks, t])
 
   const value = useMemo<Store>(() => ({
     ready, error, session, displayName, players, matches, tips, picks, bracketLock, now,

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { applyPick, bracketPlayers, BRACKET_POINTS, fmtCountdown, matchId, ROUND_NAMES } from '../lib/darts'
+import { applyPick, bracketPlayers, BRACKET_POINTS, fmtCountdown, matchId, roundKey } from '../lib/darts'
+import { useI18n, type Key } from '../lib/i18n'
 import type { Match, Player } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { MatchSheet } from '../components/MatchSheet'
 
-const TABS = ['1. Viertel', '2. Viertel', '3. Viertel', '4. Viertel', 'Finalrunde'] as const
+const TABS: Key[] = ['bracket.q1', 'bracket.q2', 'bracket.q3', 'bracket.q4', 'bracket.finals']
 
 /** Welche Runden/Slots ein Tab zeigt. */
 function columns(tab: number): { round: number; slots: number[] }[] {
@@ -22,12 +23,13 @@ const lastName = (p?: Player) => (p ? p.name.split(' ').slice(-1)[0] : '')
 type RowProps = { p?: Player; score?: number | null; win?: boolean; lose?: boolean; mark?: 'ok' | 'no' | null; mine?: boolean; onPick?: () => void; picked?: boolean }
 
 function Row({ p, score, win, lose, mark, mine, onPick, picked }: RowProps) {
+  const { t } = useI18n()
   const body = (
     <>
       <Avatar player={p} size="xs" />
-      <span className={`min-w-0 flex-1 truncate ${p ? '' : 'text-wire'} ${win ? 'font-bold' : ''}`}>{p ? p.name : 'offen'}</span>
-      {mark === 'ok' && <span className="text-double" aria-label="richtig">✓</span>}
-      {mark === 'no' && <span className="text-miss" aria-label="falsch">✗</span>}
+      <span className={`min-w-0 flex-1 truncate ${p ? '' : 'text-wire'} ${win ? 'font-bold' : ''}`}>{p ? p.name : t('bracket.open')}</span>
+      {mark === 'ok' && <span className="text-double" aria-label={t('bracket.right')}>✓</span>}
+      {mark === 'no' && <span className="text-miss" aria-label={t('bracket.wrong')}>✗</span>}
       {score != null && <span className="font-display text-lg font-extrabold tabular">{score}</span>}
     </>
   )
@@ -46,6 +48,7 @@ function Row({ p, score, win, lose, mark, mine, onPick, picked }: RowProps) {
 export default function Bracket() {
   const { matches, players, tips, picks, savePicks, session, bracketLock, now } = useStore()
   const [tab, setTab] = useState(0)
+  const { t } = useI18n()
   const [mode, setMode] = useState<'results' | 'picks'>('results')
   const [openId, setOpenId] = useState<string | null>(null)
   const [err, setErr] = useState<string | null>(null)
@@ -78,7 +81,7 @@ export default function Bracket() {
     return (
       <button onClick={() => m && (m.p1 || m.p2) && setOpenId(id)}
         className="w-full overflow-hidden rounded-lg border hairline bg-board text-left transition-colors hover:border-wire/40"
-        aria-label={`${pl(m?.p1)?.name ?? 'offen'} gegen ${pl(m?.p2)?.name ?? 'offen'}`}>
+        aria-label={t('sheet.vs', { a: pl(m?.p1)?.name ?? t('bracket.open'), b: pl(m?.p2)?.name ?? t('bracket.open') })}>
         <Row p={pl(m?.p1)} score={m?.s1} win={!!m?.winner && m.winner === m.p1} lose={!!m?.winner && m.winner !== m.p1} mine={!!tip && tip.winner === m?.p1} />
         <div className="border-t hairline" />
         <Row p={pl(m?.p2)} score={m?.s2} win={!!m?.winner && m.winner === m.p2} lose={!!m?.winner && m.winner !== m.p2} mine={!!tip && tip.winner === m?.p2} />
@@ -92,40 +95,44 @@ export default function Bracket() {
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-        <h1 className="font-display text-5xl leading-none font-black">Turnierbaum</h1>
-        <Link to="/druck" className="order-last rounded-xl px-3 py-2 text-sm font-semibold ring-1 ring-wire/50 sm:order-none">Drucken / PDF</Link>
-        <div className="flex rounded-xl bg-board p-1 text-sm font-semibold" role="tablist" aria-label="Ansicht">
+        <h1 className="font-display text-5xl leading-none font-black">{t('bracket.title')}</h1>
+        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex rounded-xl bg-board p-1 text-sm font-semibold" role="tablist" aria-label={t('bracket.view')}>
           <button role="tab" aria-selected={mode === 'results'} onClick={() => setMode('results')}
-            className={`rounded-lg px-3 py-1.5 ${mode === 'results' ? 'bg-chalk text-felt' : ''}`}>Ergebnisse</button>
+            className={`rounded-lg px-3 py-1.5 ${mode === 'results' ? 'bg-chalk text-felt' : ''}`}>{t('bracket.results')}</button>
           <button role="tab" aria-selected={mode === 'picks'} onClick={() => setMode('picks')}
-            className={`rounded-lg px-3 py-1.5 ${mode === 'picks' ? 'bg-chalk text-felt' : ''}`}>Mein Tipp-Baum</button>
+            className={`rounded-lg px-3 py-1.5 ${mode === 'picks' ? 'bg-chalk text-felt' : ''}`}>{t('bracket.mine')}</button>
+        </div>
+        <Link to="/druck" className="flex items-center gap-2 rounded-xl bg-chalk px-3.5 py-2 text-sm font-bold text-felt">
+          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z" /></svg>
+          {t('bracket.print')}
+        </Link>
         </div>
       </div>
 
       {mode === 'picks' && (
         <div className="mb-4 rounded-2xl bg-board p-4 text-sm">
           {!session ? (
-            <p><Link to="/konto" className="font-semibold text-treble underline">Melde dich an</Link>, um deinen Tipp-Baum auszufüllen.</p>
+            <p><Link to="/konto" className="font-semibold text-treble underline">{t('bracket.loginLink')}</Link>{t('bracket.loginRest')}</p>
           ) : locked ? (
-            <p className="text-wire">Der Tipp-Baum ist seit Turnierstart gesperrt. ✓ und ✗ zeigen, was eingetroffen ist.</p>
+            <p className="text-wire">{t('bracket.locked')}</p>
           ) : (
             <p className="text-wire">
-              Tippe bis zum Weltmeister durch: Klick auf den Spieler, der weiterkommt. Jeder richtige Sieger bringt Punkte, je später die Runde, desto mehr
-              ({BRACKET_POINTS.slice(1).join(' / ')}). {bracketLock && <b className="text-chalk">Schluss: {fmtCountdown(bracketLock, now).replace('noch ', 'noch ')}</b>}
+              {t('bracket.howto', { pts: BRACKET_POINTS.slice(1).join(' / ') })} {bracketLock && <b className="text-chalk">{t('bracket.deadline', { c: fmtCountdown(bracketLock, t, now) })}</b>}
             </p>
           )}
           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span><b className="font-display text-xl">{picked}</b><span className="text-wire"> von 127 Spielen getippt</span></span>
-            {champion && <span className="flex items-center gap-2"><span className="text-wire">Dein Weltmeister:</span><Avatar player={champion} size="xs" /><b>{champion.name}</b></span>}
+            <span><b className="font-display text-xl">{picked}</b><span className="text-wire"> {t('bracket.pickedOf')}</span></span>
+            {champion && <span className="flex items-center gap-2"><span className="text-wire">{t('bracket.yourChampion')}</span><Avatar player={champion} size="xs" /><b>{champion.name}</b></span>}
           </p>
           {err && <p role="alert" className="mt-2 font-semibold text-miss">{err}</p>}
         </div>
       )}
 
-      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4" role="tablist" aria-label="Turnierviertel">
-        {TABS.map((t, i) => (
-          <button key={t} role="tab" aria-selected={tab === i} onClick={() => setTab(i)}
-            className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold ${tab === i ? 'bg-chalk text-felt' : 'bg-board'}`}>{t}</button>
+      <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4" role="tablist" aria-label={t('bracket.quarters')}>
+        {TABS.map((k, i) => (
+          <button key={k} role="tab" aria-selected={tab === i} onClick={() => setTab(i)}
+            className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold ${tab === i ? 'bg-chalk text-felt' : 'bg-board'}`}>{t(k)}</button>
         ))}
       </div>
 
@@ -133,7 +140,7 @@ export default function Bracket() {
         <div className="flex gap-7" style={{ minWidth: 'min-content' }}>
           {cols.map(({ round, slots }, ci) => (
             <div key={round} className="flex w-[min(72vw,220px)] shrink-0 snap-start flex-col">
-              <h2 className="mb-1 font-display text-lg font-extrabold text-wire">{ROUND_NAMES[round]}</h2>
+              <h2 className="mb-1 font-display text-lg font-extrabold text-wire">{t(roundKey(round))}</h2>
               <div className={`br-col flex-1 ${ci < cols.length - 1 ? 'has-next' : ''} ${ci > 0 ? 'has-prev' : ''}`}>
                 {slots.map((s) => <div key={s} className="br-slot">{renderMatch(round, s)}</div>)}
               </div>
@@ -141,7 +148,7 @@ export default function Bracket() {
           ))}
           {tab === 4 && (
             <div className="flex w-[min(60vw,200px)] shrink-0 snap-start flex-col">
-              <h2 className="mb-1 font-display text-lg font-extrabold text-bull">Weltmeister</h2>
+              <h2 className="mb-1 font-display text-lg font-extrabold text-bull">{t('bracket.champion')}</h2>
               <div className="flex flex-1 items-center">
                 {(() => {
                   const f = matches.get('R7-01')
@@ -149,7 +156,7 @@ export default function Bracket() {
                   return (
                     <div className="flex w-full flex-col items-center gap-2 rounded-2xl border border-bull/50 bg-board p-4 text-center">
                       <Avatar player={w} size="lg" />
-                      <b className="font-display text-2xl font-black">{w ? lastName(w) : 'Wer holt den Titel?'}</b>
+                      <b className="font-display text-2xl font-black">{w ? lastName(w) : t('bracket.whoTitle')}</b>
                     </div>
                   )
                 })()}

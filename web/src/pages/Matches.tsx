@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useStore } from '../lib/store'
-import { dayKey, fmtDay, matchState, ROUND_NAMES } from '../lib/darts'
+import { dayKey, fmtDay, matchState, roundKey } from '../lib/darts'
+import { useI18n } from '../lib/i18n'
 import type { Match } from '../lib/types'
 import { MatchCard } from '../components/MatchCard'
 import { MatchSheet } from '../components/MatchSheet'
@@ -8,6 +9,7 @@ import { MatchSheet } from '../components/MatchSheet'
 export default function Matches() {
   const { matches, players, tips, now, session } = useStore()
   const [openId, setOpenId] = useState<string | null>(null)
+  const { t, locale } = useI18n()
 
   const { days, unscheduled } = useMemo(() => {
     const byDay = new Map<string, Match[]>()
@@ -33,27 +35,27 @@ export default function Matches() {
   return (
     <div>
       <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
-        <h1 className="font-display text-5xl leading-none font-black">Spiele</h1>
-        {session && openCount > 0 && <p className="text-sm text-wire">{openCount} offene Spiele ohne Tipp</p>}
+        <h1 className="font-display text-5xl leading-none font-black">{t('matches.title')}</h1>
+        {session && openCount > 0 && <p className="text-sm text-wire">{t('matches.openNoTip', { n: openCount })}</p>}
       </div>
 
-      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Spieltag">
+      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t('matches.day')}>
         {days.map(([k, ms]) => (
           <button key={k} role="tab" aria-selected={active === k} onClick={() => setDay(k)}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${active === k ? 'bg-chalk text-felt' : 'bg-board text-chalk'}`}>
-            {k === today ? 'Heute' : fmtDay(ms[0].start_time!)}
+            {k === today ? t('matches.today') : fmtDay(ms[0].start_time!, locale)}
           </button>
         ))}
         {unscheduled.length > 0 && (
           <button role="tab" aria-selected={active === 'offen'} onClick={() => setDay('offen')}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold ${active === 'offen' ? 'bg-chalk text-felt' : 'bg-board text-chalk'}`}>
-            Termin offen
+            {t('matches.tbd')}
           </button>
         )}
       </div>
 
       {list.length === 0 ? (
-        <p className="rounded-2xl bg-board p-6 text-wire">An diesem Tag stehen keine Spiele an.</p>
+        <p className="rounded-2xl bg-board p-6 text-wire">{t('matches.none')}</p>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((m, i) => {
@@ -62,7 +64,7 @@ export default function Matches() {
               <div key={m.id} className="contents">
                 {head && active !== 'offen' && (
                   <h2 className="col-span-full mt-2 font-display text-xl font-extrabold text-wire">
-                    {new Date(m.start_time!).getHours() < 17 ? 'Nachmittag' : 'Abend'} · {ROUND_NAMES[m.round]}
+                    {new Date(m.start_time!).getHours() < 17 ? t('matches.afternoon') : t('matches.evening')} · {t(roundKey(m.round))}
                   </h2>
                 )}
                 <MatchCard m={m} players={players} tip={tips.get(m.id)} now={now} onOpen={() => setOpenId(m.id)} />

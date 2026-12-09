@@ -1,9 +1,7 @@
 import type { Match, Picks, Tip } from './types'
+import type { Key, T } from './i18n'
 
-export const ROUND_NAMES: Record<number, string> = {
-  1: '1. Runde', 2: '2. Runde', 3: '3. Runde', 4: 'Achtelfinale',
-  5: 'Viertelfinale', 6: 'Halbfinale', 7: 'Finale',
-}
+export const roundKey = (r: number) => `round.${r}` as Key
 
 export const setsToWin = (m: Pick<Match, 'best_of'>) => (m.best_of + 1) / 2
 export const roundMult = (r: number) => (r <= 3 ? 1 : r <= 5 ? 2 : 3)
@@ -59,23 +57,23 @@ export function applyPick(matches: Map<string, Match>, picks: Picks, round: numb
   return next
 }
 
-const dayFmt = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })
-const timeFmt = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' })
-export const fmtDay = (iso: string) => dayFmt.format(new Date(iso))
-export const fmtTime = (iso: string) => timeFmt.format(new Date(iso))
+export const fmtDay = (iso: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit' }).format(new Date(iso))
+export const fmtTime = (iso: string, locale: string) =>
+  new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 export const dayKey = (iso: string) => {
   const d = new Date(iso)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function fmtCountdown(iso: string, now = Date.now()) {
+export function fmtCountdown(iso: string, t: T, now = Date.now()) {
   const ms = new Date(iso).getTime() - now
-  if (ms <= 0) return 'gesperrt'
+  if (ms <= 0) return t('cd.locked')
   const h = Math.floor(ms / 3.6e6)
-  const min = Math.floor((ms % 3.6e6) / 6e4)
-  if (h >= 48) return `noch ${Math.floor(h / 24)} Tage`
-  if (h >= 1) return `noch ${h} Std ${min} Min`
-  return `noch ${min} Min`
+  const m = Math.floor((ms % 3.6e6) / 6e4)
+  if (h >= 48) return t('cd.days', { d: Math.floor(h / 24) })
+  if (h >= 1) return t('cd.hours', { h, m })
+  return t('cd.minutes', { m })
 }
 
 export const shortName = (name: string) => {

@@ -3,20 +3,22 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import type { Match, Player } from '../lib/types'
-import { fmtCountdown, fmtDay, fmtTime, matchState, roundMult, ROUND_NAMES, scoreOptions, tipPoints } from '../lib/darts'
+import { fmtCountdown, fmtDay, fmtTime, matchState, roundKey, roundMult, scoreOptions, tipPoints } from '../lib/darts'
+import { useI18n } from '../lib/i18n'
 import { countryName } from '../lib/flags'
 import { Avatar } from './Avatar'
 
 type OtherTip = { user_id: string; winner: string; s1: number | null; s2: number | null; name: string }
 
 function PlayerHead({ p, score, win }: { p: Player | undefined; score: number | null; win: boolean }) {
+  const { t, lang } = useI18n()
   return (
     <div className="flex flex-1 flex-col items-center gap-2 text-center">
       <Avatar player={p} size="lg" />
       <div>
-        <div className={`font-semibold leading-tight ${win ? 'text-bull' : ''}`}>{p?.name ?? 'Noch offen'}</div>
+        <div className={`font-semibold leading-tight ${win ? 'text-bull' : ''}`}>{p?.name ?? t('card.tbdPlayer')}</div>
         <div className="text-xs text-wire">
-          {p ? countryName(p.country) : ''}{p?.seed ? ` · Setzplatz ${p.seed}` : p?.qualifier ? ' · Qualifikant' : ''}
+          {p ? countryName(p.country, lang) : ''}{p?.seed ? ` · ${t('sheet.seed', { n: p.seed })}` : p?.qualifier ? ` · ${t('sheet.qualifier')}` : ''}
         </div>
       </div>
       {score != null && <div className="font-display text-6xl leading-none font-black tabular">{score}</div>}
@@ -26,6 +28,8 @@ function PlayerHead({ p, score, win }: { p: Player | undefined; score: number | 
 
 export function MatchSheet({ match, onClose }: { match: Match; onClose: () => void }) {
   const { players, tips, session, saveTip, deleteTip, now } = useStore()
+  const { t, lang, locale } = useI18n()
+  const num = (v: number) => (lang === 'de' ? v.toFixed(2).replace('.', ',') : v.toFixed(2))
   const m = match
   const st = matchState(m, now)
   const p1 = m.p1 ? players.get(m.p1) : undefined
@@ -50,13 +54,13 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
   useEffect(() => {
     if (!session || st === 'open' || st === 'waiting') return
     ;(async () => {
-      const { data: t } = await supabase.from('tips').select('user_id,winner,s1,s2').eq('match_id', m.id)
-      if (!t?.length) { setOthers([]); return }
-      const { data: prof } = await supabase.from('profiles').select('id,display_name').in('id', t.map((x) => x.user_id))
+      const { data: rows } = await supabase.from('tips').select('user_id,winner,s1,s2').eq('match_id', m.id)
+      if (!rows?.length) { setOthers([]); return }
+      const { data: prof } = await supabase.from('profiles').select('id,display_name').in('id', rows.map((x) => x.user_id))
       const names = new Map((prof ?? []).map((p) => [p.id, p.display_name]))
-      setOthers(t.map((x) => ({ ...x, name: names.get(x.user_id) ?? 'Unbekannt' })))
+      setOthers(rows.map((x) => ({ ...x, name: names.get(x.user_id) ?? t('sheet.unknown') })))
     })()
-  }, [session, st, m.id])
+  }, [session, st, m.id, t])
 
   const save = async () => {
     if (!winner) return
@@ -64,7 +68,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
     const isP1 = winner === m.p1
     const err = await saveTip({ match_id: m.id, winner, s1: score ? (isP1 ? score[0] : score[1]) : null, s2: score ? (isP1 ? score[1] : score[0]) : null })
     setBusy(false)
-    setMsg(err ? { ok: false, text: err } : { ok: true, text: 'Tipp gespeichert' })
+    setMsg(err ? { ok: false, text: err } : { ok: true, text: t('sheet.saved') })
   }
 
   const remove = async () => {
@@ -72,7 +76,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
     const err = await deleteTip(m.id)
     setBusy(false)
     if (err) setMsg({ ok: false, text: err })
-    else { setWinner(null); setScore(null); setMsg({ ok: true, text: 'Tipp entfernt' }) }
+    else { setWinner(null); setScore(null); setMsg({ ok: true, text: t('sheet.removed') }) }
   }
 
   const res = tipPoints(m, mine)
@@ -82,16 +86,16 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onClick={onClose}>
-      <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${p1?.name ?? '?'} gegen ${p2?.name ?? '?'}`}
+      <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('sheet.vs', { a: p1?.name ?? '?', b: p2?.name ?? '?' })}
         onClick={(e) => e.stopPropagation()}
         className="sheet-in pb-safe max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border hairline bg-felt outline-none sm:rounded-3xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b hairline bg-felt/95 px-5 py-3 backdrop-blur">
           <div className="text-sm text-wire">
-            <span className="font-display text-lg font-extrabold text-chalk">{ROUND_NAMES[m.round]}</span>
-            <span> · Best of {m.best_of} Sätzen</span>
-            {m.start_time && <div className="text-xs">{fmtDay(m.start_time)}, Session ab {fmtTime(m.start_time)} Uhr</div>}
+            <span className="font-display text-lg font-extrabold text-chalk">{t(roundKey(m.round))}</span>
+            <span> · {t('sheet.bestOfSets', { n: m.best_of })}</span>
+            {m.start_time && <div className="text-xs">{t('sheet.session', { day: fmtDay(m.start_time, locale), time: fmtTime(m.start_time, locale) })}</div>}
           </div>
-          <button onClick={onClose} className="grid size-10 place-items-center rounded-full bg-board text-xl" aria-label="Schließen">×</button>
+          <button onClick={onClose} className="grid size-10 place-items-center rounded-full bg-board text-xl" aria-label={t('sheet.close')}>×</button>
         </div>
 
         <div className="flex items-start gap-3 px-5 pt-6 pb-4">
@@ -102,19 +106,19 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
 
         {(m.avg1 != null || m.avg2 != null) && (
           <div className="mx-5 mb-4 grid grid-cols-3 items-center rounded-xl bg-board px-4 py-3 text-center">
-            <span className="font-display text-2xl font-black tabular">{m.avg1?.toFixed(2).replace('.', ',') ?? '–'}</span>
-            <span className="text-xs text-wire">3-Dart-Average</span>
-            <span className="font-display text-2xl font-black tabular">{m.avg2?.toFixed(2).replace('.', ',') ?? '–'}</span>
+            <span className="font-display text-2xl font-black tabular">{m.avg1 != null ? num(m.avg1) : '–'}</span>
+            <span className="text-xs text-wire">{t('sheet.avg')}</span>
+            <span className="font-display text-2xl font-black tabular">{m.avg2 != null ? num(m.avg2) : '–'}</span>
           </div>
         )}
 
         {m.sets && m.sets.length > 0 && (
           <div className="mx-5 mb-4 rounded-xl bg-board px-4 py-3">
-            <div className="mb-2 text-xs text-wire">Legs pro Satz</div>
+            <div className="mb-2 text-xs text-wire">{t('sheet.legs')}</div>
             <div className="flex gap-2 overflow-x-auto">
               {m.sets.map(([a, b], i) => (
                 <div key={i} className="min-w-11 rounded-lg bg-board-2 px-2 py-1.5 text-center">
-                  <div className="text-[10px] text-wire">Satz {i + 1}</div>
+                  <div className="text-[10px] text-wire">{t('sheet.set', { n: i + 1 })}</div>
                   <div className="font-display text-lg font-extrabold tabular"><span className={a > b ? 'text-chalk' : 'text-wire'}>{a}</span>:<span className={b > a ? 'text-chalk' : 'text-wire'}>{b}</span></div>
                 </div>
               ))}
@@ -127,10 +131,10 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
           session ? (
             <div className="border-t hairline px-5 py-5">
               <div className="mb-1 flex items-baseline justify-between">
-                <h3 className="font-display text-2xl font-extrabold">Wer gewinnt?</h3>
-                {m.start_time && <span className="text-xs text-wire">{fmtCountdown(m.start_time, now)}</span>}
+                <h3 className="font-display text-2xl font-extrabold">{t('sheet.whoWins')}</h3>
+                {m.start_time && <span className="text-xs text-wire">{fmtCountdown(m.start_time, t, now)}</span>}
               </div>
-              <p className="mb-3 text-sm text-wire">Richtiger Sieger: {2 * mult} Punkte. Exaktes Satzergebnis: {3 * mult} extra.</p>
+              <p className="mb-3 text-sm text-wire">{t('sheet.pointsHint', { a: 2 * mult, b: 3 * mult })}</p>
               <div className="grid grid-cols-2 gap-2">
                 {[p1, p2].map((p) => p && (
                   <button key={p.id} aria-pressed={winner === p.id} onClick={() => { setWinner(p.id); setMsg(null) }}
@@ -141,8 +145,8 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
               </div>
               {winner && (
                 <>
-                  <div className="mt-4 mb-2 text-sm text-wire">Satzergebnis (optional)</div>
-                  <div className="flex flex-wrap gap-2" role="group" aria-label="Satzergebnis">
+                  <div className="mt-4 mb-2 text-sm text-wire">{t('sheet.setScore')}</div>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label={t('sheet.setScore')}>
                     {scoreOptions(m).map(([a, b]) => {
                       const on = score?.[0] === a && score?.[1] === b
                       return (
@@ -158,36 +162,36 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
               <div className="mt-5 flex items-center gap-3">
                 <button disabled={!winner || busy || !dirty} onClick={save}
                   className="rounded-xl bg-treble px-5 py-3 font-bold text-white disabled:opacity-40">
-                  {busy ? 'Speichert …' : 'Tipp speichern'}
+                  {busy ? t('sheet.saving') : t('sheet.save')}
                 </button>
-                {mine && <button onClick={remove} disabled={busy} className="rounded-xl px-4 py-3 text-sm text-wire ring-1 ring-wire/50">Tipp entfernen</button>}
+                {mine && <button onClick={remove} disabled={busy} className="rounded-xl px-4 py-3 text-sm text-wire ring-1 ring-wire/50">{t('sheet.remove')}</button>}
               </div>
               {msg && <p role="status" className={`mt-3 text-sm font-semibold ${msg.ok ? 'text-double' : 'text-miss'}`}>{msg.text}</p>}
             </div>
           ) : (
             <div className="border-t hairline px-5 py-5">
-              <p className="mb-3 text-wire">Melde dich an, um auf dieses Spiel zu tippen.</p>
-              <Link to="/konto" onClick={onClose} className="inline-block rounded-xl bg-treble px-5 py-3 font-bold text-white">Anmelden</Link>
+              <p className="mb-3 text-wire">{t('sheet.loginToTip')}</p>
+              <Link to="/konto" onClick={onClose} className="inline-block rounded-xl bg-treble px-5 py-3 font-bold text-white">{t('nav.login')}</Link>
             </div>
           )
         )}
 
-        {st === 'waiting' && <p className="border-t hairline px-5 py-5 text-wire">Getippt werden kann, sobald beide Gegner feststehen.</p>}
+        {st === 'waiting' && <p className="border-t hairline px-5 py-5 text-wire">{t('sheet.waiting')}</p>}
 
         {(st === 'locked' || st === 'live' || st === 'done') && session && (
           <div className="border-t hairline px-5 py-5">
             <div className="flex items-center gap-2">
-              <span className="text-wire">Dein Tipp:</span>
-              <b>{mine ? `${players.get(mine.winner)?.name ?? ''}${mine.s1 != null ? ` ${Math.max(mine.s1, mine.s2!)}:${Math.min(mine.s1, mine.s2!)}` : ''}` : 'keiner'}</b>
+              <span className="text-wire">{t('card.yourTip')}</span>
+              <b>{mine ? `${players.get(mine.winner)?.name ?? ''}${mine.s1 != null ? ` ${Math.max(mine.s1, mine.s2!)}:${Math.min(mine.s1, mine.s2!)}` : ''}` : t('sheet.none')}</b>
               {res && <span className={`ml-auto font-display text-2xl font-black ${res.pts ? 'text-bull' : 'text-wire'}`}>{res.pts ? `+${res.pts}` : '0'}</span>}
             </div>
-            {res && <p className={`mt-1 text-sm font-semibold ${res.correct ? 'text-double' : 'text-miss'}`}>{res.exact ? '✓ Exakt richtig' : res.correct ? '✓ Sieger richtig' : '✗ Daneben'}</p>}
+            {res && <p className={`mt-1 text-sm font-semibold ${res.correct ? 'text-double' : 'text-miss'}`}>{res.exact ? t('card.exact') : res.correct ? t('card.correct') : t('card.miss')}</p>}
 
             {others && others.length > 0 && (
               <div className="mt-5">
                 <div className="mb-2 flex justify-between text-xs text-wire">
                   <span>{p1?.name.split(' ').slice(-1)} {share}%</span>
-                  <span>{others.length} Tipps</span>
+                  <span>{t('sheet.tips', { n: others.length })}</span>
                   <span>{100 - (share ?? 0)}% {p2?.name.split(' ').slice(-1)}</span>
                 </div>
                 <div className="flex h-2 overflow-hidden rounded-full bg-board-2">
@@ -212,7 +216,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
 
         {(p1?.photo_page || p2?.photo_page) && (
           <p className="px-5 pb-5 text-[11px] text-wire/70">
-            Fotos: Wikimedia Commons ({[p1, p2].filter((p) => p?.photo_page).map((p, i) => (
+            {t('sheet.photos')} ({[p1, p2].filter((p) => p?.photo_page).map((p, i) => (
               <span key={p!.id}>{i > 0 && ', '}<a className="underline" href={p!.photo_page!} target="_blank" rel="noreferrer">{p!.name}</a></span>
             ))})
           </p>

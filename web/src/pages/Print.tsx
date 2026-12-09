@@ -3,11 +3,12 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { PrintBracket, type PrintMode } from '../components/PrintBracket'
 import { svgToPdf } from '../lib/pdf'
+import { useI18n, type Key } from '../lib/i18n'
 
-const MODES: { id: PrintMode; label: string; hint: string }[] = [
-  { id: 'empty', label: 'Leer', hint: 'Nur die Auslosung, zum Ausfüllen mit Stift.' },
-  { id: 'results', label: 'Ergebnisse', hint: 'Alle bisher gespielten Spiele mit Satzergebnis.' },
-  { id: 'picks', label: 'Mein Tipp-Baum', hint: 'Deine Tipps. Nach den Spielen grün oder rot markiert.' },
+const MODES: { id: PrintMode; label: Key; hint: Key; file: Key }[] = [
+  { id: 'empty', label: 'print.empty', hint: 'print.emptyHint', file: 'print.fileEmpty' },
+  { id: 'results', label: 'print.results', hint: 'print.resultsHint', file: 'print.fileResults' },
+  { id: 'picks', label: 'print.picks', hint: 'print.picksHint', file: 'print.filePicks' },
 ]
 
 export default function Print() {
@@ -17,6 +18,8 @@ export default function Print() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const svg = useRef<SVGSVGElement>(null)
+  const { t } = useI18n()
+  const current = MODES.find((m) => m.id === mode)!
 
   // Seitenformat für den Browser-Druck
   useEffect(() => {
@@ -31,10 +34,10 @@ export default function Print() {
     if (!svg.current) return
     setBusy(true); setErr(null)
     try {
-      const { save } = await svgToPdf(svg.current, format, `game-on-turnierbaum-${mode === 'empty' ? 'leer' : mode === 'results' ? 'ergebnisse' : 'tipps'}-${format.toUpperCase()}.pdf`)
+      const { save } = await svgToPdf(svg.current, format, `${t('print.file')}-${t(current.file)}-${format.toUpperCase()}.pdf`, t('sheetp.pdfTitle'))
       save()
     } catch {
-      setErr('PDF konnte nicht erstellt werden. Nutze stattdessen „Drucken“ und wähle „Als PDF speichern“.')
+      setErr(t('print.fail'))
     }
     setBusy(false)
   }
@@ -45,40 +48,40 @@ export default function Print() {
   return (
     <div>
       <div className="no-print">
-        <h1 className="mb-2 font-display text-5xl leading-none font-black">Turnierbaum drucken</h1>
-        <p className="mb-6 max-w-2xl text-wire">Alle 128 Spieler auf einem Blatt. A3 ist gut lesbar, auf A4 wird die Schrift klein, reicht aber für den Kühlschrank.</p>
+        <h1 className="mb-2 font-display text-5xl leading-none font-black">{t('print.title')}</h1>
+        <p className="mb-6 max-w-2xl text-wire">{t('print.intro')}</p>
 
         <div className="mb-4 flex flex-wrap gap-6">
           <div>
-            <div className="mb-2 text-sm text-wire">Inhalt</div>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Inhalt">
+            <div className="mb-2 text-sm text-wire">{t('print.content')}</div>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('print.content')}>
               {MODES.map((m) => (
-                <button key={m.id} role="radio" aria-checked={mode === m.id} onClick={() => setMode(m.id)} className={chip(mode === m.id)}>{m.label}</button>
+                <button key={m.id} role="radio" aria-checked={mode === m.id} onClick={() => setMode(m.id)} className={chip(mode === m.id)}>{t(m.label)}</button>
               ))}
             </div>
           </div>
           <div>
-            <div className="mb-2 text-sm text-wire">Papier</div>
-            <div className="flex gap-2" role="radiogroup" aria-label="Papierformat">
+            <div className="mb-2 text-sm text-wire">{t('print.paper')}</div>
+            <div className="flex gap-2" role="radiogroup" aria-label={t('print.paper')}>
               {(['a3', 'a4'] as const).map((f) => (
-                <button key={f} role="radio" aria-checked={format === f} onClick={() => setFormat(f)} className={chip(format === f)}>{f.toUpperCase()} quer</button>
+                <button key={f} role="radio" aria-checked={format === f} onClick={() => setFormat(f)} className={chip(format === f)}>{t('print.landscape', { f: f.toUpperCase() })}</button>
               ))}
             </div>
           </div>
         </div>
-        <p className="mb-4 text-sm text-wire">{MODES.find((m) => m.id === mode)!.hint}</p>
+        <p className="mb-4 text-sm text-wire">{t(current.hint)}</p>
         {mode === 'picks' && !session && (
-          <p className="mb-4 text-sm"><Link to="/konto" className="font-semibold text-treble underline">Melde dich an</Link>, um deinen Tipp-Baum zu drucken.</p>
+          <p className="mb-4 text-sm"><Link to="/konto" className="font-semibold text-treble underline">{t('print.loginLink')}</Link>{t('print.loginRest')}</p>
         )}
         {mode === 'picks' && session && pickCount === 0 && (
-          <p className="mb-4 text-sm">Du hast noch keinen Tipp-Baum ausgefüllt. <Link to="/baum" className="font-semibold text-treble underline">Zum Turnierbaum</Link></p>
+          <p className="mb-4 text-sm">{t('print.noPicks')} <Link to="/baum" className="font-semibold text-treble underline">{t('print.toBracket')}</Link></p>
         )}
 
         <div className="mb-6 flex flex-wrap gap-3">
           <button onClick={download} disabled={busy} className="rounded-xl bg-treble px-5 py-3 font-bold text-white disabled:opacity-50">
-            {busy ? 'PDF wird erstellt …' : 'PDF herunterladen'}
+            {busy ? t('print.generating') : t('print.download')}
           </button>
-          <button onClick={() => window.print()} className="rounded-xl px-5 py-3 font-bold ring-1 ring-wire/50">Drucken</button>
+          <button onClick={() => window.print()} className="rounded-xl px-5 py-3 font-bold ring-1 ring-wire/50">{t('print.print')}</button>
         </div>
         {err && <p role="alert" className="mb-4 text-sm font-semibold text-miss">{err}</p>}
       </div>

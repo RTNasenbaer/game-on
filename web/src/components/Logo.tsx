@@ -1,3 +1,5 @@
+import { useI18n } from '../lib/i18n'
+
 export function LogoMark({ className = 'size-9' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
@@ -11,12 +13,13 @@ export function LogoMark({ className = 'size-9' }: { className?: string }) {
 }
 
 export function Logo() {
+  const { t } = useI18n()
   return (
     <span className="flex items-center gap-2.5">
-      <LogoMark />
+      <LogoMark className="size-9 shrink-0" />
       <span className="leading-none">
         <span className="block font-display text-[28px] font-black">Game On!</span>
-        <span className="block text-[11px] text-wire">Darts-WM 2026/27</span>
+        <span className="hidden text-[11px] text-wire min-[380px]:block">{t('app.subtitle')}</span>
       </span>
     </span>
   )

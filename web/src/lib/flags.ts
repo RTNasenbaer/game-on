@@ -8,12 +8,14 @@ const MAP: Record<string, string> = {
   SVK: 'sk', SLO: 'si', SRB: 'rs', BUL: 'bg', ROU: 'ro', UKR: 'ua', ISR: 'il', TUR: 'tr', MEX: 'mx', GUY: 'gy',
   KEN: 'ke', MAC: 'mo', ISL: 'is', GIB: 'gi', LUX: 'lu', BAH: 'bs', JAM: 'jm', TRI: 'tt', CHI: 'cl', COL: 'co',
 }
-const NAMES: Record<string, string> = {
-  ENG: 'England', SCO: 'Schottland', WAL: 'Wales', NIR: 'Nordirland', NED: 'Niederlande', GER: 'Deutschland',
-  BEL: 'Belgien', AUS: 'Australien', POL: 'Polen', IRL: 'Irland', ESP: 'Spanien', SWE: 'Schweden', CZE: 'Tschechien',
-  AUT: 'Österreich', HKG: 'Hongkong', JPN: 'Japan', PHI: 'Philippinen', PHL: 'Philippinen', CAN: 'Kanada', USA: 'USA',
-  NZL: 'Neuseeland', RSA: 'Südafrika', LVA: 'Lettland', LAT: 'Lettland', LTU: 'Litauen', NOR: 'Norwegen', KEN: 'Kenia',
-  TUR: 'Türkei', IND: 'Indien', POR: 'Portugal', ARG: 'Argentinien', HUN: 'Ungarn', MAC: 'Macau', CHN: 'China',
+const UK: Record<string, [string, string]> = {
+  ENG: ['England', 'England'], SCO: ['Schottland', 'Scotland'], WAL: ['Wales', 'Wales'], NIR: ['Nordirland', 'Northern Ireland'],
 }
 export const flagCode = (c: string | null) => (c ? MAP[c] ?? null : null)
-export const countryName = (c: string | null) => (c ? NAMES[c] ?? c : '')
+export function countryName(c: string | null, lang: 'de' | 'en') {
+  if (!c) return ''
+  if (UK[c]) return UK[c][lang === 'de' ? 0 : 1]
+  const iso = MAP[c]
+  if (!iso || iso.includes('-')) return c
+  try { return new Intl.DisplayNames([lang], { type: 'region' }).of(iso.toUpperCase()) ?? c } catch { return c }
+}
