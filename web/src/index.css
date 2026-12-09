@@ -48,3 +48,13 @@ body {
 .br-col.has-prev .br-slot > :first-child::before {
   content: ""; position: absolute; left: -14px; width: 14px; top: 50%; border-top: 1.5px solid rgb(159 176 167 / .5);
 }
+
+/* Druckansicht */
+.print-scale .print-svg { width: 100%; height: auto; display: block; }
+@media print {
+  html, body { background: #fff !important; }
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: fixed; inset: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+  .print-scale { min-width: 0; }
+}

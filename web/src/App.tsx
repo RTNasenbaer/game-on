@@ -7,6 +7,7 @@ import Leaderboard from './pages/Leaderboard'
 import Groups from './pages/Groups'
 import Account from './pages/Account'
 import Join from './pages/Join'
+import Print from './pages/Print'
 
 const NAV = [
   { to: '/', label: 'Spiele', icon: 'M4 6h16M4 12h16M4 18h10' },
@@ -42,6 +43,7 @@ function Shell() {
             <Route path="/gruppen" element={<Groups />} />
             <Route path="/konto" element={<Account />} />
             <Route path="/beitreten/:code" element={<Join />} />
+            <Route path="/druck" element={<Print />} />
             <Route path="*" element={<Matches />} />
           </Routes>
         )}

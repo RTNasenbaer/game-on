@@ -93,6 +93,7 @@ export default function Bracket() {
     <div>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <h1 className="font-display text-5xl leading-none font-black">Turnierbaum</h1>
+        <Link to="/druck" className="order-last rounded-xl px-3 py-2 text-sm font-semibold ring-1 ring-wire/50 sm:order-none">Drucken / PDF</Link>
         <div className="flex rounded-xl bg-board p-1 text-sm font-semibold" role="tablist" aria-label="Ansicht">
           <button role="tab" aria-selected={mode === 'results'} onClick={() => setMode('results')}
             className={`rounded-lg px-3 py-1.5 ${mode === 'results' ? 'bg-chalk text-felt' : ''}`}>Ergebnisse</button>

@@ -14,9 +14,11 @@
     "@fontsource/big-shoulders-display": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "flag-icons": "^7.7.0",
+    "jspdf": "^4.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.7",
+    "svg2pdf.js": "^2.9.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
