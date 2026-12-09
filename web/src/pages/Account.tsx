@@ -29,6 +29,48 @@ function Rules() {
   )
 }
 
+function Security() {
+  const { t } = useI18n()
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const change = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true)
+    const { error } = await supabase.auth.updateUser({ password: pw })
+    setBusy(false); setPw('')
+    setMsg(error ? { ok: false, text: t('acc.pwFailed') } : { ok: true, text: t('acc.pwChanged') })
+  }
+  const remove = async () => {
+    if (!confirm(t('acc.deleteConfirm'))) return
+    const { error } = await supabase.rpc('delete_my_account')
+    if (error) { setMsg({ ok: false, text: t('acc.deleteFailed') }); return }
+    localStorage.removeItem('pendingInvite')
+    await supabase.auth.signOut({ scope: 'local' })
+  }
+  return (
+    <section className="mt-10 max-w-sm">
+      <h2 className="mb-3 font-display text-3xl font-extrabold">{t('acc.security')}</h2>
+      <form onSubmit={change} className="space-y-3">
+        <input className={input} type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder={t('acc.newPw')} minLength={8} required autoComplete="new-password" />
+        <button disabled={busy} className="rounded-xl bg-board px-4 py-2.5 font-bold ring-1 ring-white/10 disabled:opacity-50">{t('acc.changePw')}</button>
+      </form>
+      {msg && <p role="status" className={`mt-3 text-sm font-semibold ${msg.ok ? 'text-double' : 'text-miss'}`}>{msg.text}</p>}
+      <p className="mt-6 text-sm text-wire">{t('acc.deleteHint')}</p>
+      <button onClick={remove} className="mt-3 rounded-xl px-4 py-2.5 font-bold text-miss ring-1 ring-miss/50">{t('acc.delete')}</button>
+    </section>
+  )
+}
+
+function Privacy() {
+  const { t } = useI18n()
+  return (
+    <section className="mt-10 max-w-xl">
+      <h2 className="mb-3 font-display text-3xl font-extrabold">{t('acc.privacyTitle')}</h2>
+      <p className="text-sm text-wire">{t('acc.privacy')}</p>
+    </section>
+  )
+}
+
 function LanguageChoice() {
   const { lang, setLang, t } = useI18n()
   return (
@@ -56,6 +98,7 @@ export default function Account() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   useEffect(() => { if (displayName) setName(displayName) }, [displayName])
+  useEffect(() => { if (!session) { setMode('login'); setPassword('') } }, [session])
 
   const afterLogin = () => {
     const invite = localStorage.getItem('pendingInvite')
@@ -100,7 +143,9 @@ export default function Account() {
           {msg && <p role="status" className={`text-sm font-semibold ${msg.ok ? 'text-double' : 'text-miss'}`}>{msg.text}</p>}
         </form>
         <LanguageChoice />
+        <Security />
         <Rules />
+        <Privacy />
       </div>
     )
   }
@@ -114,7 +159,7 @@ export default function Account() {
           <input className={input} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('acc.namePh')} minLength={2} maxLength={24} required autoComplete="nickname" />
         )}
         <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('acc.email')} required autoComplete="email" />
-        <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('acc.passwordPh')} minLength={6} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+        <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('acc.passwordPh')} minLength={mode === 'signup' ? 8 : 6} required autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
         <button disabled={busy} className="w-full rounded-xl bg-treble px-5 py-3 font-bold text-white disabled:opacity-50">
           {busy ? t('acc.wait') : mode === 'login' ? t('acc.login') : t('acc.create')}
         </button>
@@ -122,9 +167,11 @@ export default function Account() {
         <button type="button" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setMsg(null) }} className="text-sm text-wire underline">
           {mode === 'login' ? t('acc.toSignup') : t('acc.toLogin')}
         </button>
+        {mode === 'login' && <p className="text-xs text-wire">{t('acc.forgot')}</p>}
       </form>
       <LanguageChoice />
       <Rules />
+      <Privacy />
     </div>
   )
 }

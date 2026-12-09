@@ -279,12 +279,50 @@ do $$ begin
   alter publication supabase_realtime add table public.matches;
 exception when duplicate_object then null; end $$;
 
--- ---------- Rechte (neue Supabase-Projekte vergeben keine Standardrechte) ----------
+-- ---------- Startzeit-Schutz ----------
+-- Hat eine Session begonnen, darf eine spätere Änderung der Startzeit (z. B. durch
+-- einen Fehler oder Vandalismus auf Wikipedia) das Spiel nicht wieder zum Tippen öffnen.
+create or replace function public.keep_start_time()
+returns trigger language plpgsql as $$
+begin
+  if old.start_time is not null and old.start_time <= now()
+     and (new.start_time is null or new.start_time > old.start_time) then
+    new.start_time := old.start_time;
+  end if;
+  return new;
+end $$;
+drop trigger if exists matches_keep_start on public.matches;
+create trigger matches_keep_start before update on public.matches
+for each row execute function public.keep_start_time();
+
+-- ---------- Konto löschen ----------
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  -- Gruppen, die man selbst gegründet hat, verschwinden mit (on delete cascade)
+  delete from auth.users where id = auth.uid();
+end $$;
+
+-- ---------- Rechte ----------
+-- Neue Supabase-Projekte vergeben teils zu viele Rechte (z. B. TRUNCATE). Erst alles
+-- entziehen, dann nur das Nötige erlauben. Zeilen-Regeln (RLS) gelten zusätzlich.
+revoke all on all tables in schema public from anon, authenticated;
+revoke execute on all functions in schema public from public, anon, authenticated;
 grant usage on schema public to anon, authenticated, service_role;
 grant all on all tables in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
 grant select on public.players, public.matches, public.app_settings to anon, authenticated;
-grant select, update on public.profiles to authenticated;
+grant select, update (display_name) on public.profiles to authenticated;
 grant select, insert, update, delete on public.tips to authenticated;
 grant select, insert, update on public.brackets to authenticated;
-grant select, update, delete on public.groups to authenticated;
+grant select, update (name), delete on public.groups to authenticated;
 grant select, delete on public.group_members to authenticated;
+
+-- Hilfsfunktionen, die die Zeilen-Regeln aufrufen, und die RPCs der App
+grant execute on function public.match_locked(public.matches), public.is_match_locked(text),
+  public.bracket_locked(), public.tip_valid(text, text, int, int), public.is_group_member(uuid),
+  public.round_mult(int), public.bracket_points(int), public.touch_updated_at(), public.keep_start_time(),
+  public.leaderboard(uuid), public.create_group(text), public.join_group(text), public.delete_my_account()
+  to authenticated;

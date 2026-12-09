@@ -264,6 +264,15 @@ async function attachPhotos(players) {
   }
 }
 
+const MAX_CHANGED_WINNERS = 3;
+
+async function rest(path) {
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+  return res.json();
+}
+
 async function upsert(table, rows) {
   const url = `${process.env.SUPABASE_URL}/rest/v1/${table}?on_conflict=id`;
   const key = process.env.SUPABASE_SERVICE_KEY;
@@ -284,6 +293,17 @@ async function main() {
   players.forEach((p) => { p.photo_url ??= null; p.photo_page ??= null; p.updated_at = now; });
   matches.forEach((m) => { m.updated_at = now; });
 
+  // Plausibilität: nur vollständige Daten schreiben
+  if (matches.length !== 127 || players.length < 128 || matches.some((m) => m.round === 1 && (!m.p1 || !m.p2)))
+    throw new Error(`Daten unvollständig (Spiele ${matches.length}, Spieler ${players.length}), nichts geschrieben`);
+  // Ergebnisse für Spiele, die laut Spielplan noch nicht begonnen haben, sind Vandalismus oder Tippfehler
+  for (const m of matches) {
+    if ((m.s1 || m.s2 || m.winner) && (!m.start_time || m.start_time > now)) {
+      console.warn(`Ignoriere Ergebnis für ${m.id}: Spiel hat noch nicht begonnen`);
+      m.s1 = m.s2 = m.winner = null; m.sets = null;
+    }
+  }
+
   const finished = matches.filter((m) => m.winner).length;
   const scheduled = matches.filter((m) => m.start_time).length;
   console.log(`Spieler: ${players.length} (mit Foto: ${players.filter((p) => p.photo_url).length})`);
@@ -291,6 +311,13 @@ async function main() {
 
   if (DRY) { console.log(JSON.stringify({ players: players.slice(0, 3), matches: matches.slice(0, 3) }, null, 2)); return; }
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) throw new Error('SUPABASE_URL und SUPABASE_SERVICE_KEY fehlen');
+  // Massenänderung an bereits feststehenden Siegern: lieber abbrechen und manuell prüfen
+  const current = await rest('matches?select=id,winner');
+  const before = new Map(current.map((m) => [m.id, m.winner]));
+  const changed = matches.filter((m) => before.get(m.id) && before.get(m.id) !== m.winner);
+  if (changed.length > MAX_CHANGED_WINNERS)
+    throw new Error(`${changed.length} feststehende Sieger würden sich ändern (${changed.map((m) => m.id).join(', ')}). Abbruch, bitte Wikipedia prüfen.`);
+  if (changed.length) console.warn(`Korrigierte Sieger: ${changed.map((m) => m.id).join(', ')}`);
   await upsert('players', players);
   await upsert('matches', matches);
   console.log('Supabase aktualisiert.');
