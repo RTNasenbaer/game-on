@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import type { Match, Picks, Player } from '../lib/types'
-import { matchId, roundKey, shortName } from '../lib/darts'
+import { eliminated, matchId, pickState, roundKey, shortName } from '../lib/darts'
 import { useI18n } from '../lib/i18n'
 
 export type PrintMode = 'empty' | 'results' | 'picks'
@@ -59,6 +59,8 @@ const fit = (name: string, width: number, size: number) => (name.length * size *
 export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBracket({ mode, matches, players, picks, ownerName }, ref) {
   const { t, locale } = useI18n()
   const els: React.ReactNode[] = []
+  const out = eliminated(matches)
+  const stateOf = (id: string, pid: string) => { const s = pickState(matches, out, id, pid); return s === 'out' ? 'no' as const : s }
 
   const playerOn = (c: number, g: number): { name: string; seed?: number | null; score?: number | null; state?: 'ok' | 'no' | null } | null => {
     const { id, first, round } = slotInfo(c, g)
@@ -76,9 +78,7 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
       const prevId = matchId(round - 1, g + 1)
       const pid = picks[prevId]
       if (!pid) return null
-      const prev = matches.get(prevId)
-      const state = prev?.winner ? (prev.winner === pid ? 'ok' : 'no') : null
-      return { name: players.get(pid)?.name ?? '', state }
+      return { name: players.get(pid)?.name ?? '', state: stateOf(prevId, pid) }
     }
     return null
   }
@@ -153,8 +153,7 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
     }
     const prevId = matchId(6, g + 1)
     const pid = picks[prevId]
-    const prev = matches.get(prevId)
-    return pid ? { name: players.get(pid)?.name ?? '', state: prev?.winner ? (prev.winner === pid ? 'ok' as const : 'no' as const) : null } : null
+    return pid ? { name: players.get(pid)?.name ?? '', state: stateOf(prevId, pid) } : null
   }
   drawName(fl, mid - 2, finalY, 0, finalInfo(0), 'f0', 2.6)
   drawName(fr, mid + 2, finalY, 1, finalInfo(1), 'f1', 2.6)
@@ -165,7 +164,16 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
   const boxY = finalY + 10
   els.push(<rect key="cb" x={fl + 2} y={boxY} width={fr - fl - 4} height={16} rx={2} fill="none" stroke={RED} strokeWidth={0.5} />)
   els.push(<text key="ch" x={mid} y={boxY + 5} fontSize={3.2} fontFamily={DISPLAY} fontWeight={800} textAnchor="middle" fill={RED}>{t('bracket.champion')}</text>)
-  if (champ) els.push(<text key="cn" x={mid} y={boxY + 11.5} fontSize={4} fontFamily={FONT} fontWeight={700} textAnchor="middle" fill={INK}>{fit(champ, fr - fl - 8, 4)}</text>)
+  const champState = mode === 'picks' && champId ? stateOf('R7-01', champId) : null
+  if (champ) {
+    const label = fit(champ, fr - fl - 8, 4)
+    els.push(<text key="cn" x={mid} y={boxY + 11.5} fontSize={4} fontFamily={FONT} fontWeight={700} textAnchor="middle"
+      fill={champState === 'ok' ? GREEN : champState === 'no' ? RED : INK}>{label}</text>)
+    if (champState === 'no') {
+      const len = label.length * 4 * 0.5
+      els.push(<line key="cx" x1={mid - len / 2} x2={mid + len / 2} y1={boxY + 10.2} y2={boxY + 10.2} stroke={RED} strokeWidth={0.3} />)
+    }
+  }
 
   // Kopf
   const subtitle = mode === 'empty' ? t('sheetp.empty') : mode === 'results' ? t('sheetp.results', { d: new Date().toLocaleDateString(locale) }) : t('sheetp.picks')

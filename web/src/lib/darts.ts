@@ -43,6 +43,37 @@ export function bracketPlayers(matches: Map<string, Match>, picks: Picks, round:
   return [picks[matchId(round - 1, 2 * slot - 1)] ?? null, picks[matchId(round - 1, 2 * slot)] ?? null]
 }
 
+export type PickState = 'ok' | 'no' | 'out' | null
+
+/** Alle Spieler, die schon ein Spiel verloren haben. */
+export function eliminated(matches: Map<string, Match>): Set<string> {
+  const out = new Set<string>()
+  for (const m of matches.values()) if (m.winner) for (const p of [m.p1, m.p2]) if (p && p !== m.winner) out.add(p)
+  return out
+}
+
+/**
+ * Stand eines Baum-Tipps „pid gewinnt Spiel id“. Punkte gibt es, wenn pid dieses Spiel
+ * gewinnt, egal gegen wen.
+ * ok = gewonnen, no = verloren, out = schon vorher ausgeschieden (kann nicht mehr punkten),
+ * null = noch offen
+ */
+export function pickState(matches: Map<string, Match>, out: Set<string>, id: string, pid: string | null | undefined): PickState {
+  if (!pid) return null
+  const m = matches.get(id)
+  if (m?.winner) return m.winner === pid ? 'ok' : 'no'
+  return out.has(pid) ? 'out' : null
+}
+
+/** Hat pid das Spiel (round, slot) wirklich erreicht? true = ja, false = sicher nicht, null = noch offen. */
+export function reached(matches: Map<string, Match>, out: Set<string>, round: number, slot: number, pid: string | null | undefined): boolean | null {
+  if (!pid) return null
+  if (round === 1) return true
+  const m = matches.get(matchId(round, slot))
+  if (m && (m.p1 === pid || m.p2 === pid)) return true
+  return out.has(pid) ? false : null
+}
+
 /** Setzt einen Pick und entfernt danach ungültig gewordene Picks in späteren Runden. */
 export function applyPick(matches: Map<string, Match>, picks: Picks, round: number, slot: number, player: string): Picks {
   const next = { ...picks, [matchId(round, slot)]: player }

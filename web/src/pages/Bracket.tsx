@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { applyPick, bracketPlayers, BRACKET_POINTS, fmtCountdown, matchId, roundKey } from '../lib/darts'
+import { applyPick, bracketPlayers, BRACKET_POINTS, eliminated, fmtCountdown, matchId, pickState, reached, roundKey, type PickState } from '../lib/darts'
 import { useI18n, type Key } from '../lib/i18n'
 import type { Match, Player } from '../lib/types'
 import { Avatar } from '../components/Avatar'
@@ -20,24 +20,26 @@ function columns(tab: number): { round: number; slots: number[] }[] {
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
 const lastName = (p?: Player) => (p ? p.name.split(' ').slice(-1)[0] : '')
 
-type RowProps = { p?: Player; score?: number | null; win?: boolean; lose?: boolean; mark?: 'ok' | 'no' | null; mine?: boolean; onPick?: () => void; picked?: boolean }
+type RowProps = { p?: Player; score?: number | null; win?: boolean; lose?: boolean; mark?: PickState; gone?: boolean; mine?: boolean; onPick?: () => void; picked?: boolean }
 
-function Row({ p, score, win, lose, mark, mine, onPick, picked }: RowProps) {
+function Row({ p, score, win, lose, mark, gone, mine, onPick, picked }: RowProps) {
   const { t } = useI18n()
   const body = (
     <>
       <Avatar player={p} size="xs" />
-      <span className={`min-w-0 flex-1 truncate ${p ? '' : 'text-wire'} ${win ? 'font-bold' : ''}`}>{p ? p.name : t('bracket.open')}</span>
+      <span className={`min-w-0 flex-1 truncate ${p ? '' : 'text-wire'} ${win ? 'font-bold' : ''} ${gone ? 'line-through decoration-2' : ''}`}
+        title={gone ? t('bracket.notReached') : undefined}>{p ? p.name : t('bracket.open')}</span>
       {mark === 'ok' && <span className="text-double" aria-label={t('bracket.right')}>✓</span>}
       {mark === 'no' && <span className="text-miss" aria-label={t('bracket.wrong')}>✗</span>}
+      {mark === 'out' && <span className="text-miss" title={t('bracket.out')} aria-label={t('bracket.out')}>✗</span>}
       {score != null && <span className="font-display text-lg font-extrabold tabular">{score}</span>}
     </>
   )
-  const cls = `relative flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[13px] ${lose ? 'opacity-50' : ''} ${mine ? 'shadow-[inset_3px_0_0_var(--color-bull)]' : ''}`
+  const cls = `relative flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[13px] ${lose || gone ? 'opacity-50' : ''} ${mine ? 'shadow-[inset_3px_0_0_var(--color-bull)]' : ''}`
   if (onPick) {
     return (
       <button disabled={!p} onClick={onPick} aria-pressed={picked}
-        className={`${cls} transition-colors ${picked ? 'bg-treble text-white' : 'hover:bg-board-2'} disabled:cursor-default`}>
+        className={`${cls} transition-colors ${picked ? (mark === 'ok' ? 'bg-double text-felt' : mark === 'no' || mark === 'out' ? 'bg-treble text-white' : 'bg-chalk text-felt') : 'hover:bg-board-2'} disabled:cursor-default`}>
         {body}
       </button>
     )
@@ -56,6 +58,7 @@ export default function Bracket() {
   const picked = Object.keys(picks).length
   const champion = picks['R7-01'] ? players.get(picks['R7-01']) : undefined
   const pl = (id: string | null | undefined) => (id ? players.get(id) : undefined)
+  const out = useMemo(() => eliminated(matches), [matches])
 
   const pick = async (round: number, slot: number, player: string | null) => {
     if (!player || locked) return
@@ -68,12 +71,13 @@ export default function Bracket() {
     if (mode === 'picks') {
       const [a, b] = bracketPlayers(matches, picks, round, slot)
       const choice = picks[id]
-      const markFor = (pid: string | null) => (choice && choice === pid && m?.winner ? (m.winner === pid ? 'ok' : 'no') : null)
+      const markFor = (pid: string | null) => (choice && choice === pid ? pickState(matches, out, id, pid) : null)
+      const gone = (pid: string | null) => reached(matches, out, round, slot, pid) === false
       return (
         <div className="w-full overflow-hidden rounded-lg border hairline bg-board">
-          <Row p={pl(a)} picked={!!a && choice === a} mark={markFor(a)} onPick={!locked && session ? () => pick(round, slot, a) : undefined} />
+          <Row p={pl(a)} picked={!!a && choice === a} mark={markFor(a)} gone={gone(a)} onPick={!locked && session ? () => pick(round, slot, a) : undefined} />
           <div className="border-t hairline" />
-          <Row p={pl(b)} picked={!!b && choice === b} mark={markFor(b)} onPick={!locked && session ? () => pick(round, slot, b) : undefined} />
+          <Row p={pl(b)} picked={!!b && choice === b} mark={markFor(b)} gone={gone(b)} onPick={!locked && session ? () => pick(round, slot, b) : undefined} />
         </div>
       )
     }
@@ -125,6 +129,7 @@ export default function Bracket() {
             <span><b className="font-display text-xl">{picked}</b><span className="text-wire"> {t('bracket.pickedOf')}</span></span>
             {champion && <span className="flex items-center gap-2"><span className="text-wire">{t('bracket.yourChampion')}</span><Avatar player={champion} size="xs" /><b>{champion.name}</b></span>}
           </p>
+          {picked > 0 && <p className="mt-2 text-xs text-wire">{t('bracket.legend')}</p>}
           {err && <p role="alert" className="mt-2 font-semibold text-miss">{err}</p>}
         </div>
       )}
@@ -153,10 +158,13 @@ export default function Bracket() {
                 {(() => {
                   const f = matches.get('R7-01')
                   const w = mode === 'picks' ? champion : pl(f?.winner)
+                  const st = mode === 'picks' ? pickState(matches, out, 'R7-01', picks['R7-01']) : null
+                  const border = st === 'ok' ? 'border-double' : st ? 'border-treble' : 'border-bull/50'
                   return (
-                    <div className="flex w-full flex-col items-center gap-2 rounded-2xl border border-bull/50 bg-board p-4 text-center">
+                    <div className={`flex w-full flex-col items-center gap-2 rounded-2xl border-2 ${border} bg-board p-4 text-center`}>
                       <Avatar player={w} size="lg" />
-                      <b className="font-display text-2xl font-black">{w ? lastName(w) : t('bracket.whoTitle')}</b>
+                      <b className={`font-display text-2xl font-black ${st === 'no' || st === 'out' ? 'line-through opacity-60' : ''}`}>{w ? lastName(w) : t('bracket.whoTitle')}</b>
+                      {st && <span className={`text-sm font-bold ${st === 'ok' ? 'text-double' : 'text-miss'}`}>{st === 'ok' ? `✓ ${t('bracket.right')}` : st === 'out' ? `✗ ${t('bracket.out')}` : `✗ ${t('bracket.wrong')}`}</span>}
                     </div>
                   )
                 })()}
