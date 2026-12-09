@@ -1,0 +1,23 @@
+export function LogoMark({ className = 'size-9' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden>
+      <circle cx="32" cy="32" r="30" fill="#12402F" stroke="#9FB0A7" strokeWidth="2" />
+      <circle cx="32" cy="32" r="21" fill="none" stroke="#D7263D" strokeWidth="5" />
+      <circle cx="32" cy="32" r="6" fill="#E7B94C" />
+      <path d="M32 32 L56 8" stroke="#F3F0E4" strokeWidth="3" strokeLinecap="round" />
+      <path d="M52 6 l6 0 l0 6" fill="none" stroke="#F3F0E4" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+export function Logo() {
+  return (
+    <span className="flex items-center gap-2.5">
+      <LogoMark />
+      <span className="leading-none">
+        <span className="block font-display text-[28px] font-black">Game On!</span>
+        <span className="block text-[11px] text-wire">Darts-WM 2026/27</span>
+      </span>
+    </span>
+  )
+}

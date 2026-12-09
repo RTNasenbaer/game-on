@@ -1,0 +1,301 @@
+// Game On! – liest Auslosung, Spielplan und Ergebnisse der Darts-WM aus Wikipedia
+// und schreibt sie in Supabase.
+//
+//   node sync/sync.mjs --dry          -> zeigt nur, was erkannt wurde
+//   SUPABASE_URL=… SUPABASE_SERVICE_KEY=… node sync/sync.mjs
+//
+// Wikipedia-Seite über WIKI_PAGE änderbar (Standard: aktuelle WM).
+
+const WIKI_PAGE = process.env.WIKI_PAGE || '2027_PDC_World_Darts_Championship';
+const UA = 'GameOnTippspiel/1.0 (private hobby project; github.com/rtnasenbaer)';
+const DRY = process.argv.includes('--dry');
+
+const BEST_OF = { 1: 5, 2: 5, 3: 7, 4: 7, 5: 9, 6: 11, 7: 13 };
+const ROUND_CODES = { 1: 1, 2: 2, 3: 3, 4: 4, QF: 5, SF: 6, F: 7 };
+const MONTHS = { January: 0, February: 1, March: 2, April: 3, May: 4, June: 5, July: 6, August: 7, September: 8, October: 9, November: 10, December: 11 };
+
+export const slug = (name) =>
+  name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'L')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const pad = (n) => String(n).padStart(2, '0');
+export const matchId = (round, slot) => `R${round}-${pad(slot)}`;
+
+async function wikiGet(params) {
+  const url = 'https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ format: 'json', formatversion: '2', ...params });
+  const res = await fetch(url, { headers: { 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`Wikipedia ${res.status}`);
+  return res.json();
+}
+
+// ---------- Wikitext-Helfer ----------
+
+/** Findet das Ende einer Vorlage ab Position `start` (zeigt auf "{{"). */
+function templateEnd(text, start) {
+  let depth = 0;
+  for (let i = start; i < text.length - 1; i++) {
+    if (text[i] === '{' && text[i + 1] === '{') { depth++; i++; }
+    else if (text[i] === '}' && text[i + 1] === '}') { depth--; i++; if (depth === 0) return i + 1; }
+  }
+  return text.length;
+}
+
+/** Teilt einen Vorlageninhalt an "|" auf oberster Ebene. */
+function splitTop(body) {
+  const parts = []; let depth = 0; let cur = '';
+  for (let i = 0; i < body.length; i++) {
+    const two = body.slice(i, i + 2);
+    if (two === '{{' || two === '[[') { depth++; cur += two; i++; continue; }
+    if (two === '}}' || two === ']]') { depth--; cur += two; i++; continue; }
+    if (body[i] === '|' && depth === 0) { parts.push(cur); cur = ''; continue; }
+    cur += body[i];
+  }
+  parts.push(cur);
+  return parts;
+}
+
+function templateParams(tpl) {
+  const inner = tpl.replace(/^\{\{/, '').replace(/\}\}$/, '');
+  const parts = splitTop(inner);
+  const pos = []; const named = {};
+  for (const p of parts.slice(1)) {
+    const eq = p.indexOf('=');
+    const key = eq > -1 ? p.slice(0, eq).trim() : '';
+    if (eq > -1 && /^[\w -]+$/.test(key)) named[key] = p.slice(eq + 1).trim();
+    else pos.push(p.trim());
+  }
+  return { name: parts[0].trim(), pos, named };
+}
+
+/** "[[Joe Cullen (darts player)|Joe Cullen]]" -> {name, link} */
+function parseLink(s) {
+  s = s.replace(/'''?/g, '').replace(/<[^>]+>/g, '').trim();
+  const m = s.match(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/);
+  if (m) return { name: (m[2] || m[1]).trim(), link: m[1].trim() };
+  return { name: s.replace(/\{\{[^}]*\}\}/g, '').trim(), link: null };
+}
+
+const clean = (s) => (s || '').replace(/'''?/g, '').replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').trim();
+const toInt = (s) => { const n = parseInt(clean(s), 10); return Number.isFinite(n) ? n : null; };
+const toNum = (s) => { const n = parseFloat(clean(s)); return Number.isFinite(n) ? n : null; };
+
+// ---------- Parser ----------
+
+export function parseQualifiers(text) {
+  const out = new Map();
+  const re = /\{\{flagathlete\|([^|{}]*(?:\[\[[^\]]+\]\])?[^|{}]*)\|([A-Z]{3})/g;
+  let m;
+  while ((m = re.exec(text))) {
+    const { name, link } = parseLink(m[1]);
+    if (name) out.set(slug(name), { name, link, country: m[2] });
+  }
+  return out;
+}
+
+/** Liest alle 16er-Brackets (Sektionen 1–8) aus. */
+export function parseBrackets(text) {
+  const sections = [];
+  let idx = 0;
+  while ((idx = text.indexOf('{{#invoke:bracket|16TeamBracket', idx)) > -1) {
+    const end = templateEnd(text, idx);
+    const { named } = templateParams(text.slice(idx, end));
+    const rounds = {};
+    for (const [k, v] of Object.entries(named)) {
+      const km = k.match(/^RD(\d)-(team|score|seed)(\d+)$/);
+      if (!km) continue;
+      const [, r, field, n] = km;
+      rounds[r] ??= {};
+      rounds[r][+n] ??= {};
+      rounds[r][+n][field] = v;
+    }
+    sections.push(rounds);
+    idx = end;
+  }
+  return sections;
+}
+
+function parseTeam(raw) {
+  if (!raw) return null;
+  const t = raw.match(/\{\{PDCFlag[^]*\}\}/);
+  if (!t) { const { name } = parseLink(raw); return name ? { name } : null; }
+  const { pos, named } = templateParams(t[0]);
+  const name = clean(named.txt || pos[0] || '');
+  if (!name) return null;
+  return { name, flag: named.flag || null, avg: toNum(named.avg) };
+}
+
+/** Spielplan: Datum, Sessionzeit, Runde, Spieler, Ergebnis, Sätze. */
+export function parseSchedule(text) {
+  const start = text.indexOf('==Schedule==');
+  if (start < 0) return [];
+  const end = text.indexOf('\n==', start + 12);
+  const lines = text.slice(start, end < 0 ? undefined : end).split('\n');
+  const rows = [];
+  let date = null; let time = null; let round = null;
+  for (const line of lines) {
+    const d = line.match(/title=\w+,\s*(\d{1,2}) (\w+) (\d{4})/);
+    if (d) { date = [+d[3], MONTHS[d[2]], +d[1]]; continue; }
+    const s = line.match(/\((\d{1,2}):(\d{2}) GMT\)/);
+    if (s) { time = [+s[1], +s[2]]; continue; }
+    const r = line.match(/^\|\s*'''(\d+)'''\s*\|\|(.*)$/);
+    if (!r || !date || !time) continue;
+    let cols = r[2].split('||').map((c) => c.trim());
+    const rc = cols[0].replace(/^rowspan="\d+"\s*\|/, '').replace(/'''/g, '').trim();
+    if (/^(\d|QF|SF|F)$/i.test(rc)) { round = ROUND_CODES[rc.toUpperCase()]; cols = cols.slice(1); }
+    if (!round) continue;
+    const [p1, score, p2, ...sets] = cols;
+    const sc = clean(score).match(/(\d+)\s*[–-]\s*(\d+)/);
+    rows.push({
+      no: +r[1], round,
+      start: new Date(Date.UTC(date[0], date[1], date[2], time[0], time[1])).toISOString(),
+      p1: parseLink(p1 || '').name, p2: parseLink(p2 || '').name,
+      s1: sc ? +sc[1] : null, s2: sc ? +sc[2] : null,
+      sets: sets.map((x) => clean(x).match(/(\d+)\s*[–-]\s*(\d+)/)).filter(Boolean).map((x) => [+x[1], +x[2]]),
+    });
+  }
+  return rows;
+}
+
+// ---------- Zusammenbauen ----------
+
+export function build(text) {
+  const quals = parseQualifiers(text);
+  const sections = parseBrackets(text);
+  if (sections.length !== 8) throw new Error(`Erwartet 8 Bracket-Sektionen, gefunden: ${sections.length}`);
+  const schedule = parseSchedule(text);
+
+  const players = new Map();
+  const addPlayer = (team, seedRaw) => {
+    if (!team?.name) return null;
+    const id = slug(team.name);
+    const q = quals.get(id);
+    const prev = players.get(id);
+    const seedTxt = clean(seedRaw || '');
+    players.set(id, {
+      id, name: team.name,
+      country: q?.country || team.flag || prev?.country || null,
+      seed: prev?.seed ?? (/^\d+$/.test(seedTxt) ? +seedTxt : null),
+      qualifier: prev?.qualifier || seedTxt === 'Q',
+      wiki_title: q?.link || prev?.wiki_title || null,
+    });
+    return id;
+  };
+
+  const matches = new Map();
+  for (let r = 1; r <= 7; r++) {
+    const count = 64 >> (r - 1);
+    for (let s = 1; s <= count; s++) {
+      matches.set(matchId(r, s), { id: matchId(r, s), round: r, slot: s, best_of: BEST_OF[r],
+        p1: null, p2: null, s1: null, s2: null, avg1: null, avg2: null, sets: null,
+        start_time: null, match_no: null, winner: null });
+    }
+  }
+
+  // Runden 1–4 aus den Sektions-Brackets
+  sections.forEach((rounds, secIdx) => {
+    for (let r = 1; r <= 4; r++) {
+      const teams = rounds[r] || {};
+      const perSec = 8 >> (r - 1);
+      for (let m = 1; m <= perSec; m++) {
+        const a = teams[2 * m - 1] || {}; const b = teams[2 * m] || {};
+        const ta = parseTeam(a.team); const tb = parseTeam(b.team);
+        const match = matches.get(matchId(r, secIdx * perSec + m));
+        match.p1 = addPlayer(ta, a.seed); match.p2 = addPlayer(tb, b.seed);
+        match.s1 = toInt(a.score); match.s2 = toInt(b.score);
+        match.avg1 = ta?.avg ?? null; match.avg2 = tb?.avg ?? null;
+      }
+    }
+  });
+
+  // Spielplan zuordnen (Paarung beider Spieler in derselben Runde)
+  const pairKey = (a, b) => [a, b].sort().join('|');
+  const byPair = new Map();
+  for (const m of matches.values()) if (m.p1 && m.p2) byPair.set(`${m.round}:${pairKey(m.p1, m.p2)}`, m);
+
+  const need = (m) => (m.best_of + 1) / 2;
+  const resolve = () => {
+    for (let r = 1; r <= 7; r++) {
+      for (const m of [...matches.values()].filter((x) => x.round === r)) {
+        if (r > 1) {
+          const wa = matches.get(matchId(r - 1, 2 * m.slot - 1)).winner;
+          const wb = matches.get(matchId(r - 1, 2 * m.slot)).winner;
+          if (wa) m.p1 = wa;
+          if (wb) m.p2 = wb;
+        }
+        if (m.p1 && m.p2) byPair.set(`${m.round}:${pairKey(m.p1, m.p2)}`, m);
+        const row = schedule.find((x) => x.round === r && m.p1 && m.p2 && pairKey(slug(x.p1), slug(x.p2)) === pairKey(m.p1, m.p2));
+        if (row) {
+          m.start_time = row.start; m.match_no = row.no;
+          const flip = slug(row.p1) !== m.p1;
+          if (m.s1 == null && row.s1 != null) { m.s1 = flip ? row.s2 : row.s1; m.s2 = flip ? row.s1 : row.s2; }
+          if (row.sets.length) m.sets = row.sets.map(([x, y]) => (flip ? [y, x] : [x, y]));
+        }
+        m.winner = m.s1 === need(m) ? m.p1 : m.s2 === need(m) ? m.p2 : null;
+      }
+    }
+  };
+  resolve();
+
+  for (const p of quals.values()) {
+    const id = slug(p.name);
+    if (players.has(id) && !players.get(id).wiki_title) players.get(id).wiki_title = p.link;
+  }
+  return { players: [...players.values()], matches: [...matches.values()], scheduleRows: schedule.length };
+}
+
+/** Freie Fotos (Wikimedia Commons) über die Wikipedia-PageImages-API. */
+async function attachPhotos(players) {
+  const withTitle = players.filter((p) => p.wiki_title);
+  for (let i = 0; i < withTitle.length; i += 50) {
+    const batch = withTitle.slice(i, i + 50);
+    const data = await wikiGet({ action: 'query', prop: 'pageimages', piprop: 'thumbnail|name', pithumbsize: '240',
+      pilicense: 'free', redirects: '1', titles: batch.map((p) => p.wiki_title).join('|') });
+    const redirect = new Map((data.query?.redirects || []).map((r) => [r.to, r.from]));
+    const normal = new Map((data.query?.normalized || []).map((r) => [r.to, r.from]));
+    for (const page of data.query?.pages || []) {
+      if (!page.thumbnail) continue;
+      let t = page.title; t = redirect.get(t) || t; t = normal.get(t) || t;
+      const p = batch.find((x) => x.wiki_title === t || x.wiki_title === page.title);
+      if (p) {
+        p.photo_url = page.thumbnail.source;
+        p.photo_page = page.pageimage ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(page.pageimage)}` : null;
+      }
+    }
+  }
+}
+
+async function upsert(table, rows) {
+  const url = `${process.env.SUPABASE_URL}/rest/v1/${table}?on_conflict=id`;
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(rows),
+  });
+  if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
+}
+
+async function main() {
+  const data = await wikiGet({ action: 'parse', page: WIKI_PAGE, prop: 'wikitext' });
+  const { players, matches, scheduleRows } = build(data.parse.wikitext);
+  await attachPhotos(players);
+  const now = new Date().toISOString();
+  players.forEach((p) => { p.photo_url ??= null; p.photo_page ??= null; p.updated_at = now; });
+  matches.forEach((m) => { m.updated_at = now; });
+
+  const finished = matches.filter((m) => m.winner).length;
+  const scheduled = matches.filter((m) => m.start_time).length;
+  console.log(`Spieler: ${players.length} (mit Foto: ${players.filter((p) => p.photo_url).length})`);
+  console.log(`Spiele: ${matches.length}, mit Termin: ${scheduled}, beendet: ${finished}, Spielplanzeilen: ${scheduleRows}`);
+
+  if (DRY) { console.log(JSON.stringify({ players: players.slice(0, 3), matches: matches.slice(0, 3) }, null, 2)); return; }
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) throw new Error('SUPABASE_URL und SUPABASE_SERVICE_KEY fehlen');
+  await upsert('players', players);
+  await upsert('matches', matches);
+  console.log('Supabase aktualisiert.');
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

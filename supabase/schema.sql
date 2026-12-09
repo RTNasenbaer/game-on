@@ -1,0 +1,290 @@
+-- Game On! – Datenbank-Schema (Supabase / Postgres)
+-- Idempotent: kann mehrfach ausgeführt werden.
+
+-- ---------- Turnierdaten (nur vom Sync-Job beschrieben) ----------
+create table if not exists public.players (
+  id          text primary key,           -- slug, z. B. "luke-littler"
+  name        text not null,
+  country     text,                       -- Wikipedia-Code, z. B. ENG, NED
+  seed        int,
+  qualifier   boolean not null default false,
+  wiki_title  text,
+  photo_url   text,
+  photo_page  text,                       -- Link zur Bildquelle (Lizenz)
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists public.matches (
+  id          text primary key,           -- "R1-01" … "R7-01"
+  round       int  not null check (round between 1 and 7),
+  slot        int  not null,
+  best_of     int  not null,
+  p1          text references public.players(id),
+  p2          text references public.players(id),
+  s1          int,
+  s2          int,
+  avg1        numeric(5,2),
+  avg2        numeric(5,2),
+  sets        jsonb,                      -- [["3","1"],["2","3"],…] Legs je Satz
+  start_time  timestamptz,                -- Sessionbeginn = Tippschluss
+  match_no    int,                        -- Spielnummer laut Spielplan
+  winner      text references public.players(id),
+  updated_at  timestamptz not null default now(),
+  unique (round, slot)
+);
+
+create table if not exists public.app_settings (
+  key   text primary key,
+  value jsonb not null
+);
+insert into public.app_settings(key, value)
+values ('bracket_lock', '"2026-12-11T19:00:00Z"')
+on conflict (key) do nothing;
+
+-- ---------- Nutzerdaten ----------
+create table if not exists public.profiles (
+  id            uuid primary key references auth.users(id) on delete cascade,
+  display_name  text not null check (char_length(display_name) between 2 and 24),
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.tips (
+  user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  match_id    text not null references public.matches(id) on delete cascade,
+  winner      text not null references public.players(id),
+  s1          int,
+  s2          int,
+  updated_at  timestamptz not null default now(),
+  primary key (user_id, match_id)
+);
+
+create table if not exists public.brackets (
+  user_id     uuid primary key default auth.uid() references auth.users(id) on delete cascade,
+  picks       jsonb not null default '{}'::jsonb,   -- {"R1-01":"luke-littler", …}
+  updated_at  timestamptz not null default now()
+);
+
+create table if not exists public.groups (
+  id           uuid primary key default gen_random_uuid(),
+  name         text not null check (char_length(name) between 2 and 40),
+  invite_code  text not null unique default substr(md5(random()::text || clock_timestamp()::text), 1, 8),
+  owner        uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at   timestamptz not null default now()
+);
+
+create table if not exists public.group_members (
+  group_id  uuid not null references public.groups(id) on delete cascade,
+  user_id   uuid not null references auth.users(id) on delete cascade,
+  joined_at timestamptz not null default now(),
+  primary key (group_id, user_id)
+);
+
+-- ---------- Hilfsfunktionen ----------
+create or replace function public.match_locked(m public.matches)
+returns boolean language sql stable as $$
+  select m.winner is not null
+      or (m.start_time is not null and m.start_time <= now())
+$$;
+
+create or replace function public.is_match_locked(mid text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select public.match_locked(m) from public.matches m where m.id = mid), true)
+$$;
+
+create or replace function public.bracket_locked()
+returns boolean language sql stable security definer set search_path = public as $$
+  select now() >= (select (value #>> '{}')::timestamptz from public.app_settings where key = 'bracket_lock')
+$$;
+
+-- Prüft, ob ein Tipp zum Spiel passt (Spieler, Satzergebnis, nicht gesperrt).
+create or replace function public.tip_valid(mid text, w text, a int, b int)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+declare m public.matches; need int;
+begin
+  select * into m from public.matches where id = mid;
+  if not found or public.match_locked(m) or m.p1 is null or m.p2 is null then return false; end if;
+  if w not in (m.p1, m.p2) then return false; end if;
+  if a is null and b is null then return true; end if;
+  if a is null or b is null then return false; end if;
+  need := (m.best_of + 1) / 2;
+  if w = m.p1 then return a = need and b between 0 and need - 1; end if;
+  return b = need and a between 0 and need - 1;
+end $$;
+
+create or replace function public.round_mult(r int)
+returns int language sql immutable as $$
+  select case when r <= 3 then 1 when r <= 5 then 2 else 3 end
+$$;
+
+create or replace function public.bracket_points(r int)
+returns int language sql immutable as $$
+  select (array[1,2,3,4,6,8,12])[r]
+$$;
+
+-- Profil automatisch beim Registrieren anlegen.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles(id, display_name)
+  values (new.id, coalesce(nullif(trim(new.raw_user_meta_data->>'display_name'), ''), split_part(new.email, '@', 1)))
+  on conflict (id) do nothing;
+  return new;
+end $$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+for each row execute function public.handle_new_user();
+
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+
+drop trigger if exists tips_touch on public.tips;
+create trigger tips_touch before update on public.tips for each row execute function public.touch_updated_at();
+drop trigger if exists brackets_touch on public.brackets;
+create trigger brackets_touch before update on public.brackets for each row execute function public.touch_updated_at();
+
+-- ---------- Row Level Security ----------
+alter table public.players       enable row level security;
+alter table public.matches       enable row level security;
+alter table public.app_settings  enable row level security;
+alter table public.profiles      enable row level security;
+alter table public.tips          enable row level security;
+alter table public.brackets      enable row level security;
+alter table public.groups        enable row level security;
+alter table public.group_members enable row level security;
+
+drop policy if exists "players read" on public.players;
+create policy "players read" on public.players for select using (true);
+drop policy if exists "matches read" on public.matches;
+create policy "matches read" on public.matches for select using (true);
+drop policy if exists "settings read" on public.app_settings;
+create policy "settings read" on public.app_settings for select using (true);
+
+drop policy if exists "profiles read" on public.profiles;
+create policy "profiles read" on public.profiles for select to authenticated using (true);
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles for update to authenticated
+  using (id = auth.uid()) with check (id = auth.uid());
+
+-- Eigene Tipps immer sichtbar, fremde erst nach Tippschluss.
+drop policy if exists "tips read" on public.tips;
+create policy "tips read" on public.tips for select to authenticated
+  using (user_id = auth.uid() or public.is_match_locked(match_id));
+drop policy if exists "tips insert" on public.tips;
+create policy "tips insert" on public.tips for insert to authenticated
+  with check (user_id = auth.uid() and public.tip_valid(match_id, winner, s1, s2));
+drop policy if exists "tips update" on public.tips;
+create policy "tips update" on public.tips for update to authenticated
+  using (user_id = auth.uid() and not public.is_match_locked(match_id))
+  with check (user_id = auth.uid() and public.tip_valid(match_id, winner, s1, s2));
+drop policy if exists "tips delete" on public.tips;
+create policy "tips delete" on public.tips for delete to authenticated
+  using (user_id = auth.uid() and not public.is_match_locked(match_id));
+
+drop policy if exists "brackets read" on public.brackets;
+create policy "brackets read" on public.brackets for select to authenticated
+  using (user_id = auth.uid() or public.bracket_locked());
+drop policy if exists "brackets insert" on public.brackets;
+create policy "brackets insert" on public.brackets for insert to authenticated
+  with check (user_id = auth.uid() and not public.bracket_locked());
+drop policy if exists "brackets update" on public.brackets;
+create policy "brackets update" on public.brackets for update to authenticated
+  using (user_id = auth.uid() and not public.bracket_locked())
+  with check (user_id = auth.uid() and not public.bracket_locked());
+
+create or replace function public.is_group_member(g uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.group_members where group_id = g and user_id = auth.uid())
+$$;
+
+drop policy if exists "groups read" on public.groups;
+create policy "groups read" on public.groups for select to authenticated using (public.is_group_member(id));
+drop policy if exists "groups update" on public.groups;
+create policy "groups update" on public.groups for update to authenticated using (owner = auth.uid());
+drop policy if exists "groups delete" on public.groups;
+create policy "groups delete" on public.groups for delete to authenticated using (owner = auth.uid());
+
+drop policy if exists "members read" on public.group_members;
+create policy "members read" on public.group_members for select to authenticated using (public.is_group_member(group_id));
+drop policy if exists "members leave" on public.group_members;
+create policy "members leave" on public.group_members for delete to authenticated using (user_id = auth.uid());
+
+-- ---------- RPCs ----------
+create or replace function public.create_group(group_name text)
+returns public.groups language plpgsql security definer set search_path = public as $$
+declare g public.groups;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  insert into public.groups(name, owner) values (trim(group_name), auth.uid()) returning * into g;
+  insert into public.group_members(group_id, user_id) values (g.id, auth.uid());
+  return g;
+end $$;
+
+create or replace function public.join_group(code text)
+returns public.groups language plpgsql security definer set search_path = public as $$
+declare g public.groups;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select * into g from public.groups where invite_code = lower(trim(code));
+  if not found then raise exception 'Einladungscode unbekannt'; end if;
+  insert into public.group_members(group_id, user_id) values (g.id, auth.uid()) on conflict do nothing;
+  return g;
+end $$;
+
+-- Rangliste: global (grp null) oder für eine Gruppe, in der man Mitglied ist.
+create or replace function public.leaderboard(grp uuid default null)
+returns table(user_id uuid, display_name text, points int, match_points int, bracket_points int,
+              correct int, exact int, tipped int)
+language sql stable security definer set search_path = public as $$
+  with users as (
+    select p.id, p.display_name from public.profiles p
+    where grp is null or exists(select 1 from public.group_members gm where gm.group_id = grp and gm.user_id = p.id)
+  ),
+  mt as (
+    select t.user_id,
+      sum(case when t.winner = m.winner then 2 * public.round_mult(m.round)
+               + case when t.s1 = m.s1 and t.s2 = m.s2 then 3 * public.round_mult(m.round) else 0 end
+          else 0 end)::int as pts,
+      count(*) filter (where t.winner = m.winner)::int as correct,
+      count(*) filter (where t.winner = m.winner and t.s1 = m.s1 and t.s2 = m.s2)::int as exact,
+      count(*)::int as tipped
+    from public.tips t join public.matches m on m.id = t.match_id
+    where m.winner is not null
+    group by t.user_id
+  ),
+  bt as (
+    select b.user_id, sum(public.bracket_points(m.round))::int as pts
+    from public.brackets b
+    join public.matches m on m.winner is not null and b.picks ->> m.id = m.winner
+    group by b.user_id
+  )
+  select u.id, u.display_name,
+         coalesce(mt.pts,0) + coalesce(bt.pts,0),
+         coalesce(mt.pts,0), coalesce(bt.pts,0),
+         coalesce(mt.correct,0), coalesce(mt.exact,0), coalesce(mt.tipped,0)
+  from users u
+  left join mt on mt.user_id = u.id
+  left join bt on bt.user_id = u.id
+  where grp is null or public.is_group_member(grp)
+  order by 3 desc, 6 desc, 2 asc
+$$;
+
+grant execute on function public.leaderboard(uuid) to authenticated;
+grant execute on function public.create_group(text) to authenticated;
+grant execute on function public.join_group(text) to authenticated;
+
+-- Live-Updates für Spielstände
+do $$ begin
+  alter publication supabase_realtime add table public.matches;
+exception when duplicate_object then null; end $$;
+
+-- ---------- Rechte (neue Supabase-Projekte vergeben keine Standardrechte) ----------
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to service_role;
+grant select on public.players, public.matches, public.app_settings to anon, authenticated;
+grant select, update on public.profiles to authenticated;
+grant select, insert, update, delete on public.tips to authenticated;
+grant select, insert, update on public.brackets to authenticated;
+grant select, update, delete on public.groups to authenticated;
+grant select, delete on public.group_members to authenticated;

@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design-Sheet – Darts-WM-Tippspiel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
+<style>
+  :root{
+    --felt:#0A2A20;      /* Hintergrund: dunkles Board-Grün */
+    --board:#12402F;     /* Flächen */
+    --board-2:#185239;   /* erhöhte Flächen */
+    --wire:#9FB0A7;      /* Linien, Sekundärtext: Draht der Scheibe */
+    --chalk:#F3F0E4;     /* Text */
+    --treble:#D7263D;    /* Aktion, Live */
+    --double:#45C48B;    /* richtig getippt */
+    --bull:#E7B94C;      /* Punkte, Highlights */
+    --display:"Big Shoulders Display", Impact, sans-serif;
+    --body:"Public Sans", system-ui, sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--felt);color:var(--chalk);font:16px/1.5 var(--body);
+    background-image:radial-gradient(circle at 85% -10%, rgba(215,38,61,.18), transparent 40%);}
+  main{max-width:1180px;margin:0 auto;padding:48px 24px 96px}
+  h1{font:900 clamp(56px,9vw,112px)/.88 var(--display);margin:0;letter-spacing:-.01em}
+  h2{font:800 40px/1 var(--display);margin:72px 0 8px}
+  h3{font:800 24px/1.1 var(--display);margin:0 0 6px}
+  p.lead{max-width:62ch;color:var(--wire);font-size:18px;margin:16px 0 0}
+  .hint{color:var(--wire);max-width:68ch;margin:0 0 24px}
+  section{scroll-margin-top:24px}
+
+  /* --- Namen --- */
+  .names{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+  .name{background:var(--board);border:1px solid #ffffff14;border-radius:18px;padding:28px;position:relative}
+  .name.rec{outline:2px solid var(--bull);outline-offset:-2px}
+  .name .tag{position:absolute;top:16px;right:16px;background:var(--bull);color:var(--felt);font:700 13px var(--body);padding:3px 10px;border-radius:99px}
+  .logo{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+  .logo svg{flex:none}
+  .logo .word{font:900 40px/.9 var(--display)}
+  .logo > div{min-width:0}
+  .logo .sub{display:block;font:600 14px var(--body);color:var(--wire);letter-spacing:.02em}
+  .name p{margin:0;color:var(--wire);font-size:15px}
+
+  /* --- Farben --- */
+  .swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .sw{border-radius:14px;overflow:hidden;background:var(--board);border:1px solid #ffffff14}
+  .sw i{display:block;height:92px}
+  .sw div{padding:10px 12px;font-size:14px}
+  .sw b{display:block;font-weight:700}
+  .sw span{color:var(--wire);font-variant-numeric:tabular-nums}
+
+  /* --- Typo --- */
+  .type{display:grid;grid-template-columns:1.2fr 1fr;gap:20px}
+  .card{background:var(--board);border:1px solid #ffffff14;border-radius:18px;padding:24px}
+  .t-score{font:900 120px/.8 var(--display);font-variant-numeric:tabular-nums}
+  .t-score small{font-size:.45em;color:var(--wire)}
+  .t-row{display:flex;align-items:baseline;gap:16px;border-top:1px solid #ffffff14;padding:10px 0}
+  .t-row:first-of-type{border-top:0}
+  .t-row em{font-style:normal;color:var(--wire);font-size:13px;width:110px;flex:none}
+
+  /* --- Avatare --- */
+  .ava{--s:52px;width:var(--s);height:var(--s);border-radius:50%;flex:none;position:relative;
+    display:grid;place-items:center;font:800 calc(var(--s)*.4)/1 var(--display);
+    background:conic-gradient(from 9deg,var(--board-2) 0 18deg,#0d3426 18deg 36deg,var(--board-2) 36deg 54deg,#0d3426 54deg 72deg,var(--board-2) 72deg 90deg,#0d3426 90deg 108deg,var(--board-2) 108deg 126deg,#0d3426 126deg 144deg,var(--board-2) 144deg 162deg,#0d3426 162deg 180deg,var(--board-2) 180deg 198deg,#0d3426 198deg 216deg,var(--board-2) 216deg 234deg,#0d3426 234deg 252deg,var(--board-2) 252deg 270deg,#0d3426 270deg 288deg,var(--board-2) 288deg 306deg,#0d3426 306deg 324deg,var(--board-2) 324deg 342deg,#0d3426 342deg 360deg);
+    box-shadow:inset 0 0 0 2px var(--wire)}
+  .ava .fi{position:absolute;right:-3px;bottom:-1px;width:20px;height:15px;border-radius:3px;box-shadow:0 0 0 2px var(--felt)}
+  .ava.lg{--s:84px}
+  .ava.lg .fi{width:30px;height:22px}
+  .seed{font:800 13px var(--display);color:var(--bull);min-width:22px}
+
+  /* --- Match-Karten --- */
+  .matches{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}
+  .match{background:var(--board);border-radius:16px;border:1px solid #ffffff14;overflow:hidden}
+  .match header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-size:13px;color:var(--wire);border-bottom:1px solid #ffffff10}
+  .pl{display:flex;align-items:center;gap:12px;padding:10px 16px}
+  .pl .n{flex:1;font-weight:600}
+  .pl .n small{display:block;color:var(--wire);font-weight:400;font-size:12px}
+  .pl .sc{font:900 34px/1 var(--display);width:28px;text-align:right;font-variant-numeric:tabular-nums}
+  .pl.lose{opacity:.55}
+  .match footer{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#00000022;font-size:14px}
+  .pill{font:700 12px var(--body);padding:3px 9px;border-radius:99px;white-space:nowrap}
+  .live{background:var(--treble);color:#fff}
+  .live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin-right:6px;animation:p 1.4s infinite}
+  @keyframes p{50%{opacity:.25}}
+  @media (prefers-reduced-motion:reduce){.live::before{animation:none}}
+  .ok{color:var(--double);font-weight:700}
+  .no{color:#ff8a98;font-weight:700}
+  .pts{margin-left:auto;font:900 22px var(--display);color:var(--bull)}
+
+  /* Tipp-Auswahl */
+  .pick{display:flex;gap:8px;flex-wrap:wrap;padding:4px 16px 16px}
+  .pick button{all:unset;cursor:pointer;font:800 22px var(--display);padding:8px 14px;border-radius:10px;background:var(--board-2);box-shadow:inset 0 0 0 1px #ffffff1a;font-variant-numeric:tabular-nums}
+  .pick button[aria-pressed="true"]{background:var(--treble);box-shadow:none}
+  .pick button:focus-visible{outline:2px solid var(--bull);outline-offset:2px}
+  .pick .lbl{width:100%;font-size:13px;color:var(--wire)}
+  .btn{all:unset;cursor:pointer;display:inline-block;background:var(--treble);color:#fff;font:700 15px var(--body);padding:12px 20px;border-radius:12px}
+  .btn.ghost{background:transparent;box-shadow:inset 0 0 0 1.5px var(--wire);color:var(--chalk)}
+  .btn:focus-visible{outline:2px solid var(--bull);outline-offset:3px}
+
+  /* --- Bracket --- */
+  .bracket{display:grid;grid-template-columns:repeat(3,minmax(200px,1fr));gap:0 36px;overflow-x:auto;padding:8px 0}
+  .round h4{font:800 18px var(--display);margin:0 0 10px;color:var(--wire)}
+  .round{display:flex;flex-direction:column}
+  .round .col{flex:1;display:flex;flex-direction:column;justify-content:space-around}
+  .bm{background:var(--board);border-radius:10px;margin:8px 0;position:relative;border:1px solid #ffffff12}
+  .bm div{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:14px}
+  .bm div+div{border-top:1px solid #ffffff10}
+  .bm .s{margin-left:auto;font:800 18px var(--display)}
+  .bm .mine{box-shadow:inset 3px 0 0 var(--bull)}
+  .bm::after{content:"";position:absolute;right:-37px;top:50%;width:36px;border-top:1.5px solid var(--wire);opacity:.6}
+  .round:last-child .bm::after{display:none}
+  .mini{--s:24px;font-size:10px!important;box-shadow:inset 0 0 0 1px var(--wire)}
+  .mini .fi{display:none}
+
+  /* --- Leaderboard --- */
+  .lb{list-style:none;margin:0;padding:0}
+  .lb li{display:flex;align-items:center;gap:14px;padding:12px 4px;border-top:1px solid #ffffff12}
+  .lb .rk{font:900 28px var(--display);width:34px;color:var(--wire)}
+  .lb li:first-child .rk{color:var(--bull)}
+  .lb .who{flex:1;font-weight:600}
+  .lb .who small{display:block;color:var(--wire);font-weight:400}
+  .lb .p{font:900 30px var(--display)}
+  .lb .me{background:#ffffff08;border-radius:10px}
+
+  /* --- Druck --- */
+  .paper{background:#fff;color:#111;border-radius:6px;aspect-ratio:1.414/1;padding:18px;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 50px #0007}
+  .paper h5{margin:0;font:900 22px var(--display);display:flex;justify-content:space-between}
+  .paper h5 span{font:500 11px var(--body);color:#555}
+  .paper svg{flex:1;width:100%}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media (max-width:760px){.type,.two{grid-template-columns:1fr}.t-score{font-size:88px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Darts-WM<br>Tippspiel</h1>
+    <p class="lead">Design-Vorschlag zum Absegnen. Die Farben kommen von der Dartscheibe selbst: grüne und rote Segmente, der silberne Draht, das Gold vom Bull. Die Schrift ist schmal und laut wie die Anzeigetafel in der Ally Pally.</p>
+  </header>
+
+  <section>
+    <h2>Name</h2>
+    <p class="hint">Drei Vorschläge, die jeder Darts-Gucker sofort versteht. Such dir einen aus oder nenn mir einen eigenen.</p>
+    <div class="names">
+      <article class="name rec">
+        <span class="tag">Meine Wahl</span>
+        <div class="logo">
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="#12402F" stroke="#9FB0A7" stroke-width="2"/>
+            <circle cx="32" cy="32" r="21" fill="none" stroke="#D7263D" stroke-width="5"/>
+            <circle cx="32" cy="32" r="6" fill="#E7B94C"/>
+            <path d="M32 32 L56 8" stroke="#F3F0E4" stroke-width="3" stroke-linecap="round"/>
+            <path d="M52 6 l6 0 l0 6" fill="none" stroke="#F3F0E4" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div><span class="word">Game On!</span><span class="sub">Das Darts-WM-Tippspiel</span></div>
+        </div>
+        <p>Der Ruf des Schiris vor jedem Spiel. Kurz, international, passt als App-Name und Icon.</p>
+      </article>
+      <article class="name">
+        <div class="logo">
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="2" y="2" width="60" height="60" rx="14" fill="#D7263D"/>
+            <text x="32" y="42" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="30" fill="#fff">180</text>
+          </svg>
+          <div><span class="word" style="font-size:34px">Hundertachtzig</span><span class="sub">WM-Tippspiel</span></div>
+        </div>
+        <p>„One hundred and eightyyy!“ kennt jeder. Stark im Icon, als Wort etwas lang.</p>
+      </article>
+      <article class="name">
+        <div class="logo">
+          <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="#12402F" stroke="#9FB0A7" stroke-width="2"/>
+            <path d="M32 2 A30 30 0 0 1 61 25" fill="none" stroke="#45C48B" stroke-width="8"/>
+            <path d="M32 32 L52 14" stroke="#F3F0E4" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div><span class="word">Doppelt raus</span><span class="sub">Tippen bis zum Finish</span></div>
+        </div>
+        <p>Spielt auf das Double-Out an. Für Kenner, für Gelegenheitsgucker weniger eindeutig.</p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2>Farben</h2>
+    <p class="hint">Dunkler Modus als Standard, weil die WM abends läuft. Für den Druck gibt es eine eigene helle Variante (weiter unten).</p>
+    <div class="swatches">
+      <div class="sw"><i style="background:#0A2A20;box-shadow:inset 0 0 0 1px #ffffff22"></i><div><b>Filz</b><span>#0A2A20 · Hintergrund</span></div></div>
+      <div class="sw"><i style="background:#12402F"></i><div><b>Board</b><span>#12402F · Flächen</span></div></div>
+      <div class="sw"><i style="background:#D7263D"></i><div><b>Treble</b><span>#D7263D · Aktion, Live</span></div></div>
+      <div class="sw"><i style="background:#45C48B"></i><div><b>Double</b><span>#45C48B · Richtig getippt</span></div></div>
+      <div class="sw"><i style="background:#E7B94C"></i><div><b>Bull</b><span>#E7B94C · Punkte</span></div></div>
+      <div class="sw"><i style="background:#9FB0A7"></i><div><b>Draht</b><span>#9FB0A7 · Linien, Nebentext</span></div></div>
+      <div class="sw"><i style="background:#F3F0E4"></i><div><b>Kreide</b><span>#F3F0E4 · Text</span></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Schrift</h2>
+    <div class="type">
+      <div class="card">
+        <div class="t-score">3<small>:</small>1</div>
+        <p style="color:var(--wire);margin:14px 0 0">Big Shoulders Display für Spielstände, Namen von Runden und Punkte. Schmal wie eine Anzeigetafel, damit auch auf dem Handy zwei Spieler und der Stand in eine Zeile passen.</p>
+      </div>
+      <div class="card">
+        <div class="t-row"><em>Überschrift</em><span style="font:800 32px var(--display)">Achtelfinale</span></div>
+        <div class="t-row"><em>Name</em><span style="font-weight:600;font-size:17px">Luke Littler</span></div>
+        <div class="t-row"><em>Fließtext</em><span>Tipps sind bis Spielbeginn änderbar.</span></div>
+        <div class="t-row"><em>Klein</em><span style="font-size:13px;color:var(--wire)">Fr, 11.12. · 20:00 Uhr</span></div>
+        <p style="color:var(--wire);margin:10px 0 0;font-size:14px">Public Sans für alles Lesbare: neutral, gut lesbar in kleinen Größen.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Spieler</h2>
+    <p class="hint">Offizielle PDC-Fotos dürfen wir nicht verwenden. Jeder Spieler bekommt deshalb ein Avatar im Look der Dartscheibe, mit Initialen und Flagge. Wo es ein frei lizenziertes Foto gibt, kommt das rein.</p>
+    <div style="display:flex;gap:28px;flex-wrap:wrap;align-items:center">
+      <div style="display:flex;align-items:center;gap:14px"><div class="ava lg">LL<span class="fi fi-gb-eng"></span></div><div><b style="font-size:18px">Luke Littler</b><br><span style="color:var(--wire)">Setzplatz 1 · Titelverteidiger</span></div></div>
+      <div class="ava">GV<span class="fi fi-nl"></span></div>
+      <div class="ava">GA<span class="fi fi-gb-sct"></span></div>
+      <div class="ava">FS<span class="fi fi-gb-eng"></span></div>
+      <div class="ava">MH<span class="fi fi-de"></span></div>
+      <div class="ava">KC<span class="fi fi-hk"></span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Spielkarten</h2>
+    <p class="hint">Jedes Spiel hat vier Zustände. Antippen öffnet die Details mit Averages, 180ern und Checkouts.</p>
+    <div class="matches">
+      <article class="match">
+        <header><span>1. Runde · Best of 5</span><span>Fr 11.12. · 20:00</span></header>
+        <div class="pl"><span class="seed">1</span><div class="ava">LL<span class="fi fi-gb-eng"></span></div><div class="n">Luke Littler</div></div>
+        <div class="pl"><span class="seed"></span><div class="ava">CK<span class="fi fi-nl"></span></div><div class="n">Christian Kist</div></div>
+        <div class="pick" role="group" aria-label="Satzergebnis tippen">
+          <span class="lbl">Dein Tipp: Littler gewinnt</span>
+          <button aria-pressed="false">3:0</button><button aria-pressed="true">3:1</button><button aria-pressed="false">3:2</button>
+        </div>
+      </article>
+
+      <article class="match">
+        <header><span class="pill live">Live</span><span>Satz 4</span></header>
+        <div class="pl"><span class="seed">2</span><div class="ava">GV<span class="fi fi-nl"></span></div><div class="n">Gian van Veen<small>Avg 98,4</small></div><span class="sc">2</span></div>
+        <div class="pl"><span class="seed"></span><div class="ava">FK<span class="fi fi-de"></span></div><div class="n">Fred Krueger<small>Avg 91,2</small></div><span class="sc">1</span></div>
+        <footer>Dein Tipp: <b>van Veen 3:1</b><span style="margin-left:auto;color:var(--wire)">gesperrt</span></footer>
+      </article>
+
+      <article class="match">
+        <header><span>1. Runde · beendet</span><span>Sa 12.12.</span></header>
+        <div class="pl"><span class="seed">8</span><div class="ava">JW<span class="fi fi-gb-eng"></span></div><div class="n">James Wade<small>Avg 94,7</small></div><span class="sc">3</span></div>
+        <div class="pl lose"><span class="seed"></span><div class="ava">BG<span class="fi fi-gb-eng"></span></div><div class="n">Beau Greaves<small>Avg 89,9</small></div><span class="sc">1</span></div>
+        <footer><span class="ok">✓ Exakt richtig</span> Wade 3:1<span class="pts">+5</span></footer>
+      </article>
+
+      <article class="match">
+        <header><span>1. Runde · beendet</span><span>So 13.12.</span></header>
+        <div class="pl lose"><span class="seed">18</span><div class="ava">GA<span class="fi fi-gb-sct"></span></div><div class="n">Gary Anderson<small>Avg 90,1</small></div><span class="sc">2</span></div>
+        <div class="pl"><span class="seed"></span><div class="ava">JV<span class="fi fi-nl"></span></div><div class="n">Jurjen van der Velde<small>Avg 92,6</small></div><span class="sc">3</span></div>
+        <footer><span class="no">✗ Daneben</span> Du hattest Anderson 3:0<span class="pts" style="color:var(--wire)">0</span></footer>
+      </article>
+    </div>
+    <p style="margin-top:24px;display:flex;gap:12px;flex-wrap:wrap"><button class="btn">Tipp speichern</button><button class="btn ghost">Baum drucken</button></p>
+  </section>
+
+  <section>
+    <h2>Turnierbaum</h2>
+    <p class="hint">Auf dem PC läuft der Baum von links nach rechts. Auf dem Handy wischt man Runde für Runde, damit nichts winzig wird. Der goldene Strich markiert deinen Tipp.</p>
+    <div class="bracket">
+      <div class="round"><h4>1. Runde</h4><div class="col">
+        <div class="bm"><div class="mine"><div class="ava mini">LL</div>Littler<span class="s">3</span></div><div><div class="ava mini">CK</div>Kist<span class="s">0</span></div></div>
+        <div class="bm"><div><div class="ava mini">MK</div>Kuivenhoven<span class="s">1</span></div><div class="mine"><div class="ava mini">AS</div>Sevada<span class="s">3</span></div></div>
+        <div class="bm"><div class="mine"><div class="ava mini">JC</div>Cullen<span class="s">3</span></div><div><div class="ava mini">TM</div>Morris<span class="s">2</span></div></div>
+        <div class="bm"><div><div class="ava mini">SW</div>Williams<span class="s">–</span></div><div class="mine"><div class="ava mini">JZ</div>de Zwaan<span class="s">–</span></div></div></div>
+      </div>
+      <div class="round"><h4>2. Runde</h4><div class="col">
+        <div class="bm"><div class="mine"><div class="ava mini">LL</div>Littler<span class="s">–</span></div><div><div class="ava mini">AS</div>Sevada<span class="s">–</span></div></div>
+        <div class="bm"><div class="mine"><div class="ava mini">JC</div>Cullen<span class="s">–</span></div><div><div class="ava mini">?</div><span style="color:var(--wire)">offen</span></div></div></div>
+      </div>
+      <div class="round"><h4>3. Runde</h4><div class="col">
+        <div class="bm"><div class="mine"><div class="ava mini">LL</div>Littler<span class="s">–</span></div><div><div class="ava mini">?</div><span style="color:var(--wire)">offen</span></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="two">
+    <div>
+      <h2>Rangliste</h2>
+      <ol class="lb">
+        <li><span class="rk">1</span><div class="who">Kevin<small>14 von 16 Siegern richtig</small></div><span class="p">41</span></li>
+        <li class="me"><span class="rk">2</span><div class="who">Du<small>13 von 16 Siegern richtig</small></div><span class="p">38</span></li>
+        <li><span class="rk">3</span><div class="who">Lisa<small>12 von 16 Siegern richtig</small></div><span class="p">33</span></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Druck</h2>
+      <div class="paper">
+        <h5>Game On! · WM 2026/27 <span>Tipps von: ____________</span></h5>
+        <svg viewBox="0 0 400 200" aria-label="Skizze des gedruckten Turnierbaums">
+          <g stroke="#111" stroke-width="1" fill="none">
+            <!-- left half -->
+            <g id="half">
+              <path d="M10 20h60M10 40h60M70 20v20h20M10 60h60M10 80h60M70 60v20h20M90 30v40h20M10 120h60M10 140h60M70 120v20h20M10 160h60M10 180h60M70 160v20h20M90 130v40h20M110 50v100h30"/>
+            </g>
+            <use href="#half" transform="translate(400 0) scale(-1 1)"/>
+            <rect x="160" y="88" width="80" height="24" rx="4"/>
+          </g>
+          <text x="200" y="80" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="14" fill="#D7263D">Weltmeister</text>
+        </svg>
+      </div>
+      <p class="hint" style="margin-top:12px">Weißes Papier, schwarze Linien, Rot nur für Weltmeister und Logo. Spart Tinte und sieht trotzdem nach uns aus. A4 quer bis zum Achtelfinale lesbar, A3 quer mit allen 128 Spielern.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

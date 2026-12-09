@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --color-felt: #0A2A20;
+  --color-board: #12402F;
+  --color-board-2: #185239;
+  --color-board-3: #0D3426;
+  --color-wire: #9FB0A7;
+  --color-chalk: #F3F0E4;
+  --color-treble: #D7263D;
+  --color-double: #45C48B;
+  --color-bull: #E7B94C;
+  --color-miss: #FF8A98;
+  --font-display: "Big Shoulders Display", Impact, sans-serif;
+  --font-sans: "Public Sans Variable", system-ui, sans-serif;
+}
+
+html { background: var(--color-felt); color-scheme: dark; }
+body {
+  margin: 0; min-height: 100dvh; color: var(--color-chalk); font-family: var(--font-sans);
+  background: var(--color-felt) radial-gradient(circle at 90% -20%, rgb(215 38 61 / .16), transparent 45%) no-repeat;
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible { outline: 2px solid var(--color-bull); outline-offset: 2px; }
+.tabular { font-variant-numeric: tabular-nums; }
+.hairline { border-color: rgb(255 255 255 / .08); }
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+
+@keyframes pulse-dot { 50% { opacity: .25; } }
+.live-dot { animation: pulse-dot 1.4s infinite; }
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
+.sheet-in { animation: sheet-up .18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .live-dot, .sheet-in { animation: none; } }
+
+/* Turnierbaum-Linien */
+.br-col { display: flex; flex-direction: column; }
+.br-slot { flex: 1; display: flex; align-items: center; position: relative; padding: 6px 0; }
+.br-col.has-next .br-slot::after {
+  content: ""; position: absolute; right: -14px; width: 14px; top: 50%; border-top: 1.5px solid rgb(159 176 167 / .5);
+}
+.br-col.has-next .br-slot:nth-child(odd)::before {
+  content: ""; position: absolute; right: -14px; top: 50%; bottom: 0; border-right: 1.5px solid rgb(159 176 167 / .5);
+}
+.br-col.has-next .br-slot:nth-child(even)::before {
+  content: ""; position: absolute; right: -14px; top: 0; bottom: 50%; border-right: 1.5px solid rgb(159 176 167 / .5);
+}
+.br-col.has-prev .br-slot > :first-child::before {
+  content: ""; position: absolute; left: -14px; width: 14px; top: 50%; border-top: 1.5px solid rgb(159 176 167 / .5);
+}
