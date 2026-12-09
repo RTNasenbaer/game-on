@@ -5,6 +5,10 @@ const de = {
   'app.home': 'Game On! Startseite',
   'app.loading': 'Lädt …',
   'app.switchLang': 'Switch to English',
+  'app.getApp': 'Game On! gibt es auch als Android-App.',
+  'app.getAppHint': 'Beim Installieren fragt Android, ob du Apps aus dieser Quelle erlauben willst. Das ist normal, die App kommt nicht aus dem Play Store.',
+  'app.download': 'App herunterladen',
+  'app.dismiss': 'Hinweis ausblenden',
   'err.players': 'Spieler konnten nicht geladen werden. Prüfe deine Internetverbindung.',
   'err.matches': 'Spiele konnten nicht geladen werden. Prüfe deine Internetverbindung.',
 
@@ -211,10 +215,14 @@ const de = {
 export type Key = keyof typeof de
 
 const en: Record<Key, string> = {
-  'app.subtitle': 'Darts World Championship 2026/27',
+  'app.subtitle': 'Darts Worlds 2026/27',
   'app.home': 'Game On! home',
   'app.loading': 'Loading …',
   'app.switchLang': 'Auf Deutsch umschalten',
+  'app.getApp': 'Game On! is also available as an Android app.',
+  'app.getAppHint': 'Android will ask whether to allow apps from this source. That is expected, the app is not from the Play Store.',
+  'app.download': 'Download app',
+  'app.dismiss': 'Hide this note',
   'err.players': 'Could not load players. Check your internet connection.',
   'err.matches': 'Could not load matches. Check your internet connection.',
 

@@ -19,7 +19,7 @@ export function Logo() {
       <LogoMark className="size-9 shrink-0" />
       <span className="leading-none">
         <span className="block font-display text-[28px] font-black">Game On!</span>
-        <span className="hidden text-[11px] text-wire min-[380px]:block">{t('app.subtitle')}</span>
+        <span className="hidden whitespace-nowrap text-[11px] text-wire min-[380px]:block">{t('app.subtitle')}</span>
       </span>
     </span>
   )

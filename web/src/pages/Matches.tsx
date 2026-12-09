@@ -5,6 +5,7 @@ import { useI18n } from '../lib/i18n'
 import type { Match } from '../lib/types'
 import { MatchCard } from '../components/MatchCard'
 import { MatchSheet } from '../components/MatchSheet'
+import { AppBanner } from '../components/AppBanner'
 
 export default function Matches() {
   const { matches, players, tips, now, session } = useStore()
@@ -34,6 +35,7 @@ export default function Matches() {
 
   return (
     <div>
+      <AppBanner />
       <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
         <h1 className="font-display text-5xl leading-none font-black">{t('matches.title')}</h1>
         {session && openCount > 0 && <p className="text-sm text-wire">{t('matches.openNoTip', { n: openCount })}</p>}
