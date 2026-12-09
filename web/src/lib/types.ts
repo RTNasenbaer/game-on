@@ -6,6 +6,9 @@ export type Player = {
   qualifier: boolean
   photo_url: string | null
   photo_page: string | null
+  photo_author: string | null
+  photo_license: string | null
+  photo_license_url: string | null
 }
 
 export type Match = {

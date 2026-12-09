@@ -14,6 +14,13 @@ create table if not exists public.players (
   updated_at  timestamptz not null default now()
 );
 
+-- Fotos liegen selbst gehostet im Storage (keine Verbindung der Besucher zu Wikimedia)
+alter table public.players add column if not exists photo_src text;          -- Original-URL bei Wikimedia
+alter table public.players add column if not exists photo_author text;
+alter table public.players add column if not exists photo_license text;
+alter table public.players add column if not exists photo_license_url text;
+insert into storage.buckets (id, name, public) values ('photos', 'photos', true) on conflict (id) do nothing;
+
 create table if not exists public.matches (
   id          text primary key,           -- "R1-01" … "R7-01"
   round       int  not null check (round between 1 and 7),

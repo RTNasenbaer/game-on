@@ -9,6 +9,7 @@ import Groups from './pages/Groups'
 import Account from './pages/Account'
 import Join from './pages/Join'
 import Print from './pages/Print'
+import Legal, { LegalLinks } from './pages/Legal'
 
 const NAV: { to: string; key: Key; icon: string; mobile: boolean }[] = [
   { to: '/', key: 'nav.matches', icon: 'M4 6h16M4 12h16M4 18h10', mobile: true },
@@ -50,9 +51,13 @@ function Shell() {
             <Route path="/konto" element={<Account />} />
             <Route path="/beitreten/:code" element={<Join />} />
             <Route path="/druck" element={<Print />} />
+            <Route path="/rechtliches" element={<Legal />} />
             <Route path="*" element={<Matches />} />
           </Routes>
         )}
+        <footer className="no-print mt-16 border-t hairline pt-5">
+          <LegalLinks />
+        </footer>
       </main>
 
       <nav className="no-print pb-safe fixed inset-x-0 bottom-0 z-30 border-t hairline bg-felt/95 backdrop-blur md:hidden" aria-label={t('nav.main')}>

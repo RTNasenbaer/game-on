@@ -243,7 +243,7 @@ export function build(text) {
   return { players: [...players.values()], matches: [...matches.values()], scheduleRows: schedule.length };
 }
 
-/** Freie Fotos (Wikimedia Commons) über die Wikipedia-PageImages-API. */
+/** Freie Fotos (Wikimedia Commons) über die Wikipedia-PageImages-API, mit Urheber und Lizenz. */
 async function attachPhotos(players) {
   const withTitle = players.filter((p) => p.wiki_title);
   for (let i = 0; i < withTitle.length; i += 50) {
@@ -257,11 +257,53 @@ async function attachPhotos(players) {
       let t = page.title; t = redirect.get(t) || t; t = normal.get(t) || t;
       const p = batch.find((x) => x.wiki_title === t || x.wiki_title === page.title);
       if (p) {
-        p.photo_url = page.thumbnail.source;
+        p.photo_src = page.thumbnail.source;
+        p.photo_file = page.pageimage || null;
         p.photo_page = page.pageimage ? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(page.pageimage)}` : null;
       }
     }
   }
+  // Urheber und Lizenz der Bilddateien
+  const files = players.filter((p) => p.photo_file);
+  const strip = (h) => h?.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/\s+/g, ' ').trim() || null;
+  for (let i = 0; i < files.length; i += 50) {
+    const batch = files.slice(i, i + 50);
+    const data = await wikiGet({ action: 'query', prop: 'imageinfo', iiprop: 'extmetadata', iiextmetadatafilter: 'Artist|LicenseShortName|LicenseUrl',
+      titles: batch.map((p) => `File:${p.photo_file}`).join('|') });
+    const normal = new Map((data.query?.normalized || []).map((r) => [r.to, r.from]));
+    for (const page of data.query?.pages || []) {
+      const meta = page.imageinfo?.[0]?.extmetadata || {};
+      const title = normal.get(page.title) || page.title;
+      for (const p of batch.filter((x) => `File:${x.photo_file}` === title || `File:${x.photo_file.replace(/_/g, ' ')}` === page.title)) {
+        p.photo_author = strip(meta.Artist?.value);
+        p.photo_license = strip(meta.LicenseShortName?.value);
+        p.photo_license_url = meta.LicenseUrl?.value || null;
+      }
+    }
+  }
+}
+
+/** Lädt neue oder geänderte Fotos in den Supabase-Storage. Besucher laden Fotos nur von dort. */
+async function hostPhotos(players) {
+  const key = process.env.SUPABASE_SERVICE_KEY;
+  const known = new Map((await rest('players?select=id,photo_src,photo_url')).map((p) => [p.id, p]));
+  let uploaded = 0;
+  for (const p of players) {
+    if (!p.photo_src) { p.photo_url = null; continue; }
+    const prev = known.get(p.id);
+    const stored = `${process.env.SUPABASE_URL}/storage/v1/object/public/photos/${p.id}.jpg`;
+    if (prev?.photo_src === p.photo_src && prev?.photo_url?.startsWith(stored)) { p.photo_url = prev.photo_url; continue; }
+    const img = await fetch(p.photo_src, { headers: { 'User-Agent': UA } });
+    if (!img.ok) { console.warn(`Foto ${p.id}: ${img.status}`); p.photo_url = null; continue; }
+    const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/photos/${p.id}.jpg`, {
+      method: 'POST', body: Buffer.from(await img.arrayBuffer()),
+      headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': img.headers.get('content-type') || 'image/jpeg', 'x-upsert': 'true', 'Cache-Control': 'max-age=604800' },
+    });
+    if (!res.ok) throw new Error(`Upload ${p.id}: ${res.status} ${await res.text()}`);
+    p.photo_url = `${stored}?v=${Date.now().toString(36)}`; // neue Version umgeht den Browser-Cache
+    uploaded++;
+  }
+  console.log(`Fotos hochgeladen: ${uploaded}`);
 }
 
 const MAX_CHANGED_WINNERS = 3;
@@ -290,7 +332,11 @@ async function main() {
   const { players, matches, scheduleRows } = build(data.parse.wikitext);
   await attachPhotos(players);
   const now = new Date().toISOString();
-  players.forEach((p) => { p.photo_url ??= null; p.photo_page ??= null; p.updated_at = now; });
+  players.forEach((p) => {
+    delete p.photo_file;
+    for (const k of ['photo_src', 'photo_page', 'photo_author', 'photo_license', 'photo_license_url']) p[k] ??= null;
+    p.updated_at = now;
+  });
   matches.forEach((m) => { m.updated_at = now; });
 
   // Plausibilität: nur vollständige Daten schreiben
@@ -306,7 +352,7 @@ async function main() {
 
   const finished = matches.filter((m) => m.winner).length;
   const scheduled = matches.filter((m) => m.start_time).length;
-  console.log(`Spieler: ${players.length} (mit Foto: ${players.filter((p) => p.photo_url).length})`);
+  console.log(`Spieler: ${players.length} (mit Foto: ${players.filter((p) => p.photo_src).length}, davon mit Urheber: ${players.filter((p) => p.photo_author).length})`);
   console.log(`Spiele: ${matches.length}, mit Termin: ${scheduled}, beendet: ${finished}, Spielplanzeilen: ${scheduleRows}`);
 
   if (DRY) { console.log(JSON.stringify({ players: players.slice(0, 3), matches: matches.slice(0, 3) }, null, 2)); return; }
@@ -318,6 +364,7 @@ async function main() {
   if (changed.length > MAX_CHANGED_WINNERS)
     throw new Error(`${changed.length} feststehende Sieger würden sich ändern (${changed.map((m) => m.id).join(', ')}). Abbruch, bitte Wikipedia prüfen.`);
   if (changed.length) console.warn(`Korrigierte Sieger: ${changed.map((m) => m.id).join(', ')}`);
+  await hostPhotos(players);
   await upsert('players', players);
   await upsert('matches', matches);
   console.log('Supabase aktualisiert.');

@@ -24,6 +24,7 @@ Ergebnisse kommen automatisch, Punkte werden live verteilt.
 - [Betrieb: was du als Admin wissen musst](#betrieb-was-du-als-admin-wissen-musst)
 - [Entwickeln](#entwickeln)
 - [Projektaufbau](#projektaufbau)
+- [Rechtliches](#rechtliches)
 - [Quellen & Lizenzen](#quellen--lizenzen)
 
 ## Was kann Game On!?
@@ -137,7 +138,8 @@ Wikipedia kann jeder bearbeiten. Damit ein Witzbold oder Tippfehler nicht die Ra
 - Gespeichert werden nur E-Mail, Anzeigename, Tipps, Tipp-Baum und Gruppen.
 - Andere sehen nur deinen Anzeigenamen und deine Tipps (nach Spielbeginn), nie deine E-Mail.
 - Keine Werbung, kein Tracking, keine Analyse-Tools, keine Cookies. Im Browser gespeichert werden nur die Anmeldung und die Spracheinstellung.
-- Die Datenbank liegt bei Supabase in **Frankfurt (EU)**. Die Website liefert GitHub aus, Spielerfotos kommen von Wikimedia.
+- Die Datenbank liegt bei Supabase in **Frankfurt (EU)**. Die Website liefert GitHub aus.
+- **Spielerfotos werden selbst gehostet.** Der Sync kopiert sie von Wikimedia Commons in den Supabase-Speicher. Besucher bauen keine Verbindung zu Wikimedia auf (das würde IP-Adressen übertragen und Cookies setzen).
 
 ## Betrieb: was du als Admin wissen musst
 
@@ -199,7 +201,7 @@ Jeder Push auf `main` baut die Website und veröffentlicht sie auf GitHub Pages 
 
 ```
 ├── web/                    Website und Android-App
-│   ├── src/pages/          Spiele, Baum, Rangliste, Gruppen, Drucken, Konto
+│   ├── src/pages/          Spiele, Baum, Rangliste, Gruppen, Drucken, Konto, Rechtliches
 │   ├── src/components/     Spielkarte, Spieldetail, Druck-Baum, Avatar …
 │   ├── src/lib/            Datenstore, Punkte-Logik, Übersetzungen, PDF, App-Funktionen
 │   └── android/            Capacitor-Projekt
@@ -210,10 +212,26 @@ Jeder Push auf `main` baut die Website und veröffentlicht sie auf GitHub Pages 
 └── .github/workflows/      Website-Deploy, Ergebnis-Sync alle 10 Min.
 ```
 
+## Rechtliches
+
+Die Website hat unter **Impressum · Datenschutz · Bildnachweise** (Footer jeder Seite, [`web/src/pages/Legal.tsx`](web/src/pages/Legal.tsx)):
+
+- **Impressum** nach § 5 DDG und § 18 MStV, weil die Seite öffentlich ist und jeder sich registrieren kann.
+- **Datenschutzerklärung** nach Art. 13 DSGVO: Verantwortlicher, verarbeitete Daten, Rechtsgrundlagen, GitHub Pages und Supabase als Dienstleister, Speicherdauer, Rechte, Aufsichtsbehörde (BayLDA).
+- **Bildnachweise** mit Urheber, Lizenz und Quelle jedes Fotos, wie es die CC-Lizenzen verlangen. Kurz auch direkt im Spieldetail.
+- **Kein Cookie-Banner nötig:** keine Cookies, nur technisch notwendige Einträge im lokalen Speicher (§ 25 Abs. 2 Nr. 2 TDDDG).
+- **Kein Glücksspiel:** keine Einsätze, keine Gewinne.
+
+Ändern sich Kontaktdaten oder kommen neue Dienste dazu (z. B. ein E-Mail-Versand), müssen Impressum bzw. Datenschutzerklärung angepasst werden.
+
+## Lizenz
+
+Der Code steht unter der [MIT-Lizenz](LICENSE). Daten, Fotos und Schriften behalten ihre eigenen Lizenzen (siehe unten).
+
 ## Quellen & Lizenzen
 
 - **Turnierdaten:** [Wikipedia](https://en.wikipedia.org/wiki/2027_PDC_World_Darts_Championship), CC BY-SA 4.0
-- **Spielerfotos:** Wikimedia Commons, nur frei lizenzierte Bilder. Quelle und Lizenz sind im Spieldetail verlinkt.
+- **Spielerfotos:** Wikimedia Commons, nur frei lizenzierte Bilder (CC BY, CC BY-SA, CC0). Urheber und Lizenz stehen im Spieldetail und unter Bildnachweise.
 - **Flaggen:** [flag-icons](https://github.com/lipis/flag-icons), MIT
 - **Schriften:** Big Shoulders Display, Public Sans (SIL Open Font License)
 

@@ -218,9 +218,12 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
 
         {(p1?.photo_page || p2?.photo_page) && (
           <p className="px-5 pb-5 text-[11px] text-wire/70">
-            {t('sheet.photos')} ({[p1, p2].filter((p) => p?.photo_page).map((p, i) => (
-              <span key={p!.id}>{i > 0 && ', '}<a className="underline" href={p!.photo_page!} target="_blank" rel="noreferrer">{p!.name}</a></span>
-            ))})
+            {t('sheet.photos')}{' '}{[p1, p2].filter((p) => p?.photo_page).map((p, i) => (
+              <span key={p!.id}>{i > 0 && ' · '}{p!.name}:{' '}
+                <a className="underline" href={p!.photo_page!} target="_blank" rel="noreferrer">{p!.photo_author || 'Wikimedia Commons'}</a>
+                {p!.photo_license && <>{', '}{p!.photo_license_url ? <a className="underline" href={p!.photo_license_url} target="_blank" rel="noreferrer">{p!.photo_license}</a> : p!.photo_license}</>}
+              </span>
+            ))}
           </p>
         )}
       </div>

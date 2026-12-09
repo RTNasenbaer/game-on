@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { BRACKET_POINTS } from '../lib/darts'
@@ -168,6 +168,9 @@ export default function Account() {
           {mode === 'login' ? t('acc.toSignup') : t('acc.toLogin')}
         </button>
         {mode === 'login' && <p className="text-xs text-wire">{t('acc.forgot')}</p>}
+        {mode === 'signup' && (() => { const [a, b] = t('acc.privacyNote').split('{link}'); return (
+          <p className="text-xs text-wire">{a}<Link className="underline" to="/rechtliches?s=datenschutz">{t('acc.privacyLink')}</Link>{b}</p>
+        ) })()}
       </form>
       <LanguageChoice />
       <Rules />

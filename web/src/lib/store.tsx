@@ -53,7 +53,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let alive = true
     ;(async () => {
       const [p, , s] = await Promise.all([
-        supabase.from('players').select('id,name,country,seed,qualifier,photo_url,photo_page'),
+        supabase.from('players').select('id,name,country,seed,qualifier,photo_url,photo_page,photo_author,photo_license,photo_license_url'),
         loadMatches(),
         supabase.from('app_settings').select('value').eq('key', 'bracket_lock').maybeSingle(),
       ])
