@@ -34,10 +34,18 @@ const colEnd = (c: number) => colStart(c) + COL_W[c]
 const CENTER_L = colEnd(5)
 const CENTER_R = W - CENTER_L
 
-/** y-Position der Linie `j` (pro Seite) in Spalte `c`. */
+// Abstand zwischen Spielerlinien und nächster Spalte, darin sitzt der Winkel-Verbinder
+const GAP = 3.5
+
+/** Mitte von Spiel `k` (pro Seite) in Spalte `c`: mittig zwischen den beiden Zubringer-Spielen. */
+function matchY(c: number, k: number): number {
+  if (c === 0) return TOP + (2 * k + 1) * LINE_H
+  return (matchY(c - 1, 2 * k) + matchY(c - 1, 2 * k + 1)) / 2
+}
+
+/** y-Position der Linie `j` (pro Seite) in Spalte `c`: beide Spieler eines Spiels stehen eng als Paar. */
 function lineY(c: number, j: number): number {
-  if (c === 0) return TOP + (j + 0.5) * LINE_H
-  return (lineY(c - 1, 2 * j) + lineY(c - 1, 2 * j + 1)) / 2
+  return matchY(c, j >> 1) + (j % 2 === 0 ? -0.5 : 0.5) * LINE_H
 }
 
 /** Spieler auf Linie (c, global g): Teilnehmer von Runde c+1. */
@@ -104,13 +112,20 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
     for (let c = 0; c < 6; c++) {
       const perSide = 64 >> c
       const x1 = mx(colStart(c))
-      const x2 = mx(colEnd(c))
+      const x2 = mx(colEnd(c) - GAP)
+      const xMid = mx(colEnd(c) - GAP / 2)
+      const xNext = mx(colEnd(c))
+      const S = { stroke: INK, strokeWidth: 0.18 }
       for (let j = 0; j < perSide; j++) {
         const y = lineY(c, j)
-        els.push(<line key={`l${side}-${c}-${j}`} x1={x1} x2={x2} y1={y} y2={y} stroke={INK} strokeWidth={0.18} />)
+        els.push(<line key={`l${side}-${c}-${j}`} x1={x1} x2={x2} y1={y} y2={y} {...S} />)
         if (j % 2 === 1) {
-          const yPrev = lineY(c, j - 1)
-          els.push(<line key={`v${side}-${c}-${j}`} x1={x2} x2={x2} y1={yPrev} y2={y} stroke={INK} strokeWidth={0.18} />)
+          // Klammer um das Paar, dann Winkel zur Linie des Siegers in der nächsten Runde
+          const k = j >> 1
+          const cy = matchY(c, k)
+          const target = c < 5 ? lineY(c + 1, k) : cy
+          els.push(<line key={`v${side}-${c}-${j}`} x1={x2} x2={x2} y1={lineY(c, j - 1)} y2={y} {...S} />)
+          els.push(<polyline key={`e${side}-${c}-${j}`} points={`${x2},${cy} ${xMid},${cy} ${xMid},${target} ${xNext},${target}`} fill="none" {...S} />)
         }
         drawName(x1, x2, y, side, playerOn(c, side * perSide + j), `${side}-${c}-${j}`)
       }
@@ -123,8 +138,7 @@ export const PrintBracket = forwardRef<SVGSVGElement, Props>(function PrintBrack
   }
 
   // Finale in der Mitte
-  const yF = lineY(5, 0) + (lineY(5, 1) - lineY(5, 0)) / 2
-  const finalY = yF
+  const finalY = matchY(5, 0)
   const fl = CENTER_L, fr = CENTER_R, mid = W / 2
   els.push(<line key="fL" x1={fl} x2={mid - 2} y1={finalY} y2={finalY} stroke={INK} strokeWidth={0.25} />)
   els.push(<line key="fR" x1={mid + 2} x2={fr} y1={finalY} y2={finalY} stroke={INK} strokeWidth={0.25} />)
