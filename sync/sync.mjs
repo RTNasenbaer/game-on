@@ -133,9 +133,10 @@ function parseTeam(raw) {
   const t = raw.match(/\{\{PDCFlag[^]*\}\}/);
   if (!t) { const { name } = parseLink(raw); return name ? { name } : null; }
   const { pos, named } = templateParams(t[0]);
-  const name = clean(named.txt || pos[0] || '');
+  // Name als Text oder, falls jemand ihn verlinkt hat, als [[Link]]
+  const { name, link } = parseLink(clean(named.txt || pos[0] || ''));
   if (!name) return null;
-  return { name, flag: named.flag || null, avg: toNum(named.avg) };
+  return { name, link, flag: named.flag || null, avg: toNum(named.avg) };
 }
 
 /** Spielplan: Datum, Sessionzeit, Runde, Spieler, Ergebnis, Sätze. */
@@ -192,7 +193,7 @@ export function build(text) {
       country: q?.country || team.flag || prev?.country || null,
       seed: prev?.seed ?? (/^\d+$/.test(seedTxt) ? +seedTxt : null),
       qualifier: prev?.qualifier || seedTxt === 'Q',
-      wiki_title: q?.link || prev?.wiki_title || null,
+      wiki_title: q?.link || team.link || prev?.wiki_title || null,
     });
     return id;
   };

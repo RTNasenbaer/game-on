@@ -49,3 +49,10 @@ test('Spielplan: Format mit verlinktem GMT und {{dart score}} (seit 12.12.2026)'
   assert.deepEqual([rows[1].p2, rows[1].avg2, rows[1].sets.length], ['Greg Ritchie', 93.94, 5]);
   assert.deepEqual([rows[2].p1, rows[2].s1, rows[2].start], ['Scott Williams', null, '2026-12-12T12:30:00.000Z']);
 });
+
+test('Turnierbaum: verlinkter Name im PDCFlag wird bereinigt', () => {
+  const t = text.replace(/RD1-team01 = \{\{PDCFlag\|Luke Littler\|/, 'RD1-team01 = {{PDCFlag|[[Luke Littler]]|');
+  const { players } = build(t);
+  assert.equal(players.find((p) => p.id === 'luke-littler').name, 'Luke Littler');
+  assert.deepEqual(players.filter((p) => /[[\]{}|]/.test(p.name)).map((p) => p.name), []);
+});
