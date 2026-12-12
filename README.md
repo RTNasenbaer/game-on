@@ -33,7 +33,7 @@ Ergebnisse kommen automatisch, Punkte werden live verteilt.
 |---|---|
 | 🎯 **Spieltipps** | Für jedes Spiel den Sieger und auf Wunsch das genaue Satzergebnis tippen. Getippt werden kann bis zum Beginn der Session. |
 | 🌳 **Tipp-Baum** | Alle 127 Spiele bis zum Weltmeister vorhersagen, Klick für Klick. Gesperrt mit dem ersten Spiel des Turniers. |
-| ✅ **Automatische Auswertung** | Ergebnisse werden alle 10 Minuten abgeglichen. Richtige Tipps leuchten grün, falsche rot, die Rangliste aktualisiert sich live. |
+| ✅ **Automatische Auswertung** | Ergebnisse werden alle 5 Minuten abgeglichen. Richtige Tipps leuchten grün, falsche rot, die Rangliste aktualisiert sich live. |
 | 👥 **Gruppen** | Eigene Tipprunde gründen, Einladungslink teilen, eigene Rangliste nur für die Gruppe. |
 | 🔍 **Spieldetails** | Spielerfotos, Länder, Setzplätze, Satzverlauf, Averages und was die anderen getippt haben (erst nach Spielbeginn sichtbar). |
 | 🖨️ **Drucken & PDF** | Turnierbaum auf A3 oder A4: leer zum Ausfüllen mit Stift, mit echten Ergebnissen oder mit deinem eigenen Tipp-Baum. |
@@ -75,14 +75,14 @@ Ein perfekter Baum bringt 64 + 64 + 48 + 32 + 24 + 16 + 12 = **260 Punkte**.
 
 ```mermaid
 flowchart LR
-  W[("Wikipedia<br/>Auslosung, Spielplan,<br/>Ergebnisse")] -->|alle 10 Min.| S["Sync<br/>(GitHub Actions)"]
+  W[("Wikipedia<br/>Auslosung, Spielplan,<br/>Ergebnisse")] -->|alle 5 Min.| S["Sync<br/>(Supabase Edge Function)"]
   S -->|prüft & schreibt| DB[("Supabase<br/>Postgres + Login")]
   DB <-->|Tipps, live| WEB["Website<br/>(GitHub Pages)"]
   WEB --- APP["Android-App<br/>(lädt die Website)"]
   WEB -->|PDF| P["Druck A3/A4"]
 ```
 
-1. **Daten holen.** Alle 10 Minuten liest ein Skript ([`sync/sync.mjs`](sync/sync.mjs)) die englische Wikipedia-Seite zur WM: Auslosung, Spielplan mit Uhrzeiten, Ergebnisse, Satzverläufe und Averages. Fotos kommen nur frei lizenziert von Wikimedia Commons.
+1. **Daten holen.** Alle 5 Minuten liest ein Skript ([`sync/sync.mjs`](sync/sync.mjs)) die englische Wikipedia-Seite zur WM: Auslosung, Spielplan mit Uhrzeiten, Ergebnisse, Satzverläufe und Averages. Fotos kommen nur frei lizenziert von Wikimedia Commons.
 2. **Prüfen.** Bevor etwas in die Datenbank geht, prüft das Skript die Daten (siehe [Schutz vor falschen Daten](#schutz-vor-falschen-daten)).
 3. **Speichern.** Spiele und Spieler landen in einer Postgres-Datenbank bei Supabase. Dort liegen auch Konten, Tipps, Tipp-Bäume und Gruppen.
 4. **Anzeigen.** Die Website ist eine reine Browser-App, gehostet auf GitHub Pages. Sie spricht direkt mit Supabase und bekommt Ergebnisse per Live-Verbindung, ohne Neuladen.
@@ -155,6 +155,18 @@ node --env-file=.env.local admin/reset-password.mjs freund@example.com
 
 Das Skript gibt ein Zufallspasswort aus. Schick es der Person, sie kann es danach unter Konto → Sicherheit selbst ändern.
 
+### Wie der Sync getaktet ist
+
+Ein Cronjob in der Datenbank ([`supabase/cron.sql`](supabase/cron.sql)) ruft alle 5 Minuten die Edge Function [`sync`](supabase/functions/sync/index.ts) auf. Sie führt dasselbe Skript aus wie lokal. Der GitHub-Workflow läuft zusätzlich als Reserve, aber GitHub startet geplante Läufe oft erst nach Stunden. Darauf allein ist kein Verlass.
+
+Function neu deployen (nach Änderungen an `sync/sync.mjs`):
+
+```bash
+npx supabase functions deploy sync --project-ref pbfywfvzhkqgjfqrgzkx --no-verify-jwt --use-api
+```
+
+Logs: Supabase-Dashboard → Edge Functions → sync → Logs.
+
 ### Sync sofort laufen lassen
 
 Unter [Actions → Ergebnisse abgleichen](https://github.com/RTNasenbaer/game-on/actions/workflows/sync.yml) auf **Run workflow** klicken. Bricht der Sync wegen einer verdächtigen Änderung ab, steht der Grund im Log. Dann die Wikipedia-Seite prüfen: Ist die Änderung echt, einfach erneut starten, sobald Wikipedia stimmt.
@@ -209,7 +221,7 @@ Jeder Push auf `main` baut die Website und veröffentlicht sie auf GitHub Pages 
 ├── supabase/               Datenbankschema mit Sicherheitsregeln, Sicherheitstest
 ├── admin/                  Admin-Skripte (Passwort zurücksetzen)
 ├── design/                 Design-Sheet
-└── .github/workflows/      Website-Deploy, Ergebnis-Sync alle 10 Min.
+└── .github/workflows/      Website-Deploy, Reserve-Sync
 ```
 
 ## Rechtliches

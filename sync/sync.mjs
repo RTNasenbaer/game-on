@@ -6,9 +6,13 @@
 //
 // Wikipedia-Seite über WIKI_PAGE änderbar (Standard: aktuelle WM).
 
-const WIKI_PAGE = process.env.WIKI_PAGE || '2027_PDC_World_Darts_Championship';
+// Läuft unter Node (GitHub Actions, lokal) und unter Deno (Supabase Edge Function).
+const env = (k) => globalThis.Deno?.env.get(k) ?? globalThis.process?.env[k];
+const SUPABASE_URL = () => env('SUPABASE_URL');
+const SERVICE_KEY = () => env('SUPABASE_SERVICE_KEY') ?? env('SUPABASE_SERVICE_ROLE_KEY');
+const WIKI_PAGE = env('WIKI_PAGE') || '2027_PDC_World_Darts_Championship';
 const UA = 'GameOnTippspiel/1.0 (private hobby project; github.com/rtnasenbaer)';
-const DRY = process.argv.includes('--dry');
+const DRY = !!globalThis.process?.argv?.includes('--dry');
 
 const BEST_OF = { 1: 5, 2: 5, 3: 7, 4: 7, 5: 9, 6: 11, 7: 13 };
 const ROUND_CODES = { 1: 1, 2: 2, 3: 3, 4: 4, QF: 5, SF: 6, F: 7 };
@@ -304,18 +308,18 @@ async function attachPhotos(players) {
 
 /** Lädt neue oder geänderte Fotos in den Supabase-Storage. Besucher laden Fotos nur von dort. */
 async function hostPhotos(players) {
-  const key = process.env.SUPABASE_SERVICE_KEY;
+  const key = SERVICE_KEY();
   const known = new Map((await rest('players?select=id,photo_src,photo_url')).map((p) => [p.id, p]));
   let uploaded = 0;
   for (const p of players) {
     if (!p.photo_src) { p.photo_url = null; continue; }
     const prev = known.get(p.id);
-    const stored = `${process.env.SUPABASE_URL}/storage/v1/object/public/photos/${p.id}.jpg`;
+    const stored = `${SUPABASE_URL()}/storage/v1/object/public/photos/${p.id}.jpg`;
     if (prev?.photo_src === p.photo_src && prev?.photo_url?.startsWith(stored)) { p.photo_url = prev.photo_url; continue; }
     const img = await fetch(p.photo_src, { headers: { 'User-Agent': UA } });
     if (!img.ok) { console.warn(`Foto ${p.id}: ${img.status}`); p.photo_url = null; continue; }
-    const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/photos/${p.id}.jpg`, {
-      method: 'POST', body: Buffer.from(await img.arrayBuffer()),
+    const res = await fetch(`${SUPABASE_URL()}/storage/v1/object/photos/${p.id}.jpg`, {
+      method: 'POST', body: new Uint8Array(await img.arrayBuffer()),
       headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': img.headers.get('content-type') || 'image/jpeg', 'x-upsert': 'true', 'Cache-Control': 'max-age=604800' },
     });
     if (!res.ok) throw new Error(`Upload ${p.id}: ${res.status} ${await res.text()}`);
@@ -328,15 +332,15 @@ async function hostPhotos(players) {
 const MAX_CHANGED_WINNERS = 3;
 
 async function rest(path) {
-  const key = process.env.SUPABASE_SERVICE_KEY;
-  const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+  const key = SERVICE_KEY();
+  const res = await fetch(`${SUPABASE_URL()}/rest/v1/${path}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
   if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
   return res.json();
 }
 
 async function upsert(table, rows) {
-  const url = `${process.env.SUPABASE_URL}/rest/v1/${table}?on_conflict=id`;
-  const key = process.env.SUPABASE_SERVICE_KEY;
+  const url = `${SUPABASE_URL()}/rest/v1/${table}?on_conflict=id`;
+  const key = SERVICE_KEY();
   const res = await fetch(url, {
     method: 'POST',
     headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json',
@@ -346,7 +350,7 @@ async function upsert(table, rows) {
   if (!res.ok) throw new Error(`${table}: ${res.status} ${await res.text()}`);
 }
 
-async function main() {
+export async function main() {
   const data = await wikiGet({ action: 'parse', page: WIKI_PAGE, prop: 'wikitext' });
   const { players, matches, scheduleRows } = build(data.parse.wikitext);
   await attachPhotos(players);
@@ -377,7 +381,7 @@ async function main() {
   console.log(`Spiele: ${matches.length}, mit Termin: ${scheduled}, beendet: ${finished}, Spielplanzeilen: ${scheduleRows}`);
 
   if (DRY) { console.log(JSON.stringify({ players: players.slice(0, 3), matches: matches.slice(0, 3) }, null, 2)); return; }
-  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_KEY) throw new Error('SUPABASE_URL und SUPABASE_SERVICE_KEY fehlen');
+  if (!SUPABASE_URL() || !SERVICE_KEY()) throw new Error('SUPABASE_URL und SUPABASE_SERVICE_KEY fehlen');
   // Massenänderung an bereits feststehenden Siegern: lieber abbrechen und manuell prüfen
   const current = await rest('matches?select=id,winner');
   const before = new Map(current.map((m) => [m.id, m.winner]));
@@ -391,6 +395,6 @@ async function main() {
   console.log('Supabase aktualisiert.');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (globalThis.process?.argv && import.meta.url === `file://${process.argv[1]}`) {
   main().catch((e) => { console.error(e); process.exit(1); });
 }
