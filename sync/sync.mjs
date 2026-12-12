@@ -75,6 +75,20 @@ function parseLink(s) {
   return { name: s.replace(/\{\{[^}]*\}\}/g, '').trim(), link: null };
 }
 
+/** Ergebnis aus „3–1“ oder der Vorlage {{dart score|3|1}}. */
+const parseScore = (s) => {
+  const t = (s || '').match(/\{\{\s*dart score\s*\|\s*(\d+)\s*\|\s*(\d+)/i);
+  if (t) return [+t[1], +t[2]];
+  const c = clean(s).match(/(\d+)\s*[–-]\s*(\d+)/);
+  return c ? [+c[1], +c[2]] : null;
+};
+/** Spielerzelle im Spielplan, z. B. „'''[[Joe Cullen (darts player)|Joe Cullen]]''' 96.96“ oder „Greg Ritchie 93.94“. */
+const parsePlayerCell = (s) => {
+  const avg = (s || '').replace(/'''?/g, '').match(/\s(\d{2,3}\.\d{1,2})\s*$/);
+  const { name } = parseLink((s || '').replace(/\s\d{2,3}\.\d{1,2}\s*$/, ''));
+  return { name, avg: avg ? +avg[1] : null };
+};
+
 const clean = (s) => (s || '').replace(/'''?/g, '').replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').trim();
 const toInt = (s) => { const n = parseInt(clean(s), 10); return Number.isFinite(n) ? n : null; };
 const toNum = (s) => { const n = parseFloat(clean(s)); return Number.isFinite(n) ? n : null; };
@@ -135,7 +149,8 @@ export function parseSchedule(text) {
   for (const line of lines) {
     const d = line.match(/title=\w+,\s*(\d{1,2}) (\w+) (\d{4})/);
     if (d) { date = [+d[3], MONTHS[d[2]], +d[1]]; continue; }
-    const s = line.match(/\((\d{1,2}):(\d{2}) GMT\)/);
+    // „(19:00 GMT)“ oder „(19:00 [[Greenwich Mean Time|GMT]])“
+    const s = line.match(/\((\d{1,2}):(\d{2})\s*(?:\[\[[^\]|]*\|)?GMT(?:\]\])?\)/);
     if (s) { time = [+s[1], +s[2]]; continue; }
     const r = line.match(/^\|\s*'''(\d+)'''\s*\|\|(.*)$/);
     if (!r || !date || !time) continue;
@@ -144,13 +159,14 @@ export function parseSchedule(text) {
     if (/^(\d|QF|SF|F)$/i.test(rc)) { round = ROUND_CODES[rc.toUpperCase()]; cols = cols.slice(1); }
     if (!round) continue;
     const [p1, score, p2, ...sets] = cols;
-    const sc = clean(score).match(/(\d+)\s*[–-]\s*(\d+)/);
+    const sc = parseScore(score);
+    const a = parsePlayerCell(p1); const b = parsePlayerCell(p2);
     rows.push({
       no: +r[1], round,
       start: new Date(Date.UTC(date[0], date[1], date[2], time[0], time[1])).toISOString(),
-      p1: parseLink(p1 || '').name, p2: parseLink(p2 || '').name,
-      s1: sc ? +sc[1] : null, s2: sc ? +sc[2] : null,
-      sets: sets.map((x) => clean(x).match(/(\d+)\s*[–-]\s*(\d+)/)).filter(Boolean).map((x) => [+x[1], +x[2]]),
+      p1: a.name, p2: b.name, avg1: a.avg, avg2: b.avg,
+      s1: sc ? sc[0] : null, s2: sc ? sc[1] : null,
+      sets: sets.map(parseScore).filter(Boolean),
     });
   }
   return rows;
@@ -228,6 +244,8 @@ export function build(text) {
           m.start_time = row.start; m.match_no = row.no;
           const flip = slug(row.p1) !== m.p1;
           if (m.s1 == null && row.s1 != null) { m.s1 = flip ? row.s2 : row.s1; m.s2 = flip ? row.s1 : row.s2; }
+          if (m.avg1 == null && row.avg1 != null) m.avg1 = flip ? row.avg2 : row.avg1;
+          if (m.avg2 == null && row.avg2 != null) m.avg2 = flip ? row.avg1 : row.avg2;
           if (row.sets.length) m.sets = row.sets.map(([x, y]) => (flip ? [y, x] : [x, y]));
         }
         m.winner = m.s1 === need(m) ? m.p1 : m.s2 === need(m) ? m.p2 : null;
@@ -339,9 +357,11 @@ async function main() {
   });
   matches.forEach((m) => { m.updated_at = now; });
 
-  // Plausibilität: nur vollständige Daten schreiben
-  if (matches.length !== 127 || players.length < 128 || matches.some((m) => m.round === 1 && (!m.p1 || !m.p2)))
-    throw new Error(`Daten unvollständig (Spiele ${matches.length}, Spieler ${players.length}), nichts geschrieben`);
+  // Plausibilität: nur vollständige Daten schreiben. Fehlt der Spielplan, hat sich meist das
+  // Format der Wikipedia-Seite geändert: dann lieber abbrechen (der Lauf wird rot) als Termine löschen.
+  const r1Scheduled = matches.filter((m) => m.round === 1 && m.start_time).length;
+  if (matches.length !== 127 || players.length < 128 || matches.some((m) => m.round === 1 && (!m.p1 || !m.p2)) || r1Scheduled < 64)
+    throw new Error(`Daten unvollständig (Spiele ${matches.length}, Spieler ${players.length}, R1 mit Termin ${r1Scheduled}/64), nichts geschrieben. Format der Wikipedia-Seite prüfen.`);
   // Ergebnisse für Spiele, die laut Spielplan noch nicht begonnen haben, sind Vandalismus oder Tippfehler
   for (const m of matches) {
     if ((m.s1 || m.s2 || m.winner) && (!m.start_time || m.start_time > now)) {

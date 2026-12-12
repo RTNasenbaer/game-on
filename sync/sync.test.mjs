@@ -21,6 +21,31 @@ test('Ergebnis: Sieger wird erkannt und rückt in Runde 2 vor', () => {
   const { matches } = build(t);
   const m = matches.find((x) => x.id === 'R1-01');
   assert.equal(m.winner, 'luke-littler');
-  assert.equal(m.avg1, 104.5);
+  assert.ok(m.avg1 > 80, 'Average des Siegers gelesen'); // 104.5 vor Turnierbeginn, sonst der echte Wert
   assert.equal(matches.find((x) => x.id === 'R2-01').p1, 'luke-littler');
+});
+
+test('Spielplan: Format mit verlinktem GMT und {{dart score}} (seit 12.12.2026)', async () => {
+  const { parseSchedule } = await import('./sync.mjs');
+  const snippet = `==Schedule==
+{{hidden begin|titlestyle=text-align:center;|title=Friday, 11 December 2026}}
+{| class="wikitable"
+|+ '''Evening session (19:00 [[Greenwich Mean Time|GMT]])'''
+|-
+| '''01''' || rowspan="4" | 1 || '''[[Joe Cullen (darts player)|Joe Cullen]]''' 96.96 || {{dart score|3|1}} || [[Tommy Morris]] 91.54 || {{dart score|3|2}} || {{dart score|3|0}} || {{dart score|1|3}} || {{dart score|3|0}} || {{n/a}}
+|-
+| '''02''' || '''[[Max Hopp]]''' 97.73 || {{dart score|3|2}} || Greg Ritchie 93.94 || {{dart score|1|3}} || {{dart score|3|1}} || {{dart score|1|3}} || {{dart score|3|1}} || {{dart score|3|0}}
+|}
+{{hidden end}}
+{{hidden begin|title=Saturday, 12 December 2026}}
+|+ '''Afternoon session (12:30 GMT)'''
+| '''05''' || rowspan="4" | 1 || [[Scott Williams (darts player)|Scott Williams]] ||  || [[Jeffrey de Zwaan]] ||  ||  ||  ||  ||
+==Draw==`;
+  const rows = parseSchedule(snippet);
+  assert.equal(rows.length, 3);
+  assert.deepEqual([rows[0].p1, rows[0].avg1, rows[0].s1, rows[0].s2, rows[0].p2, rows[0].avg2], ['Joe Cullen', 96.96, 3, 1, 'Tommy Morris', 91.54]);
+  assert.equal(rows[0].sets.length, 4);
+  assert.equal(rows[0].start, '2026-12-11T19:00:00.000Z');
+  assert.deepEqual([rows[1].p2, rows[1].avg2, rows[1].sets.length], ['Greg Ritchie', 93.94, 5]);
+  assert.deepEqual([rows[2].p1, rows[2].s1, rows[2].start], ['Scott Williams', null, '2026-12-12T12:30:00.000Z']);
 });
