@@ -52,7 +52,8 @@ export function RulesTable({ scoring, caption }: { scoring: Scoring; caption?: s
 export function MaxLine({ scoring }: { scoring: Scoring }) {
   const { t } = useI18n()
   const m = maxPoints(scoring)
-  return <p className="text-xs text-wire">{t('rules.max', { m: m.matches, b: m.bracket })}</p>
+  const key = !scoring.bracket ? 'rules.maxMatches' : !scoring.matches ? 'rules.maxBracket' : 'rules.max'
+  return <p className="text-xs text-wire">{t(key, { m: m.matches, b: m.bracket })}</p>
 }
 
 /** Barrierefreier Schalter (role=switch) mit Beschriftung und Hinweis. */

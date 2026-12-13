@@ -118,15 +118,8 @@ begin
   return b = need and a between 0 and need - 1;
 end $$;
 
-create or replace function public.round_mult(r int)
-returns int language sql immutable as $$
-  select case when r <= 3 then 1 when r <= 5 then 2 else 3 end
-$$;
-
-create or replace function public.bracket_points(r int)
-returns int language sql immutable as $$
-  select (array[1,2,3,4,6,8,12])[r]
-$$;
+drop function if exists public.round_mult(int);
+drop function if exists public.bracket_points(int);
 
 -- Profil automatisch beim Registrieren anlegen.
 create or replace function public.handle_new_user()
@@ -418,7 +411,7 @@ grant select, delete on public.group_members to authenticated;
 -- Hilfsfunktionen, die die Zeilen-Regeln aufrufen, und die RPCs der App
 grant execute on function public.match_locked(public.matches), public.is_match_locked(text),
   public.bracket_locked(), public.tip_valid(text, text, int, int), public.is_group_member(uuid),
-  public.round_mult(int), public.bracket_points(int), public.touch_updated_at(), public.keep_start_time(),
+  public.touch_updated_at(), public.keep_start_time(),
   public.leaderboard(uuid), public.set_group_scoring(uuid, jsonb), public.default_scoring(),
   public.create_group(text), public.join_group(text), public.delete_my_account()
   to authenticated;
