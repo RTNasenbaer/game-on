@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
 import { inviteLink, useGroups } from '../lib/useGroups'
 import { useI18n } from '../lib/i18n'
+import { GroupRules } from '../components/Rules'
 
 export default function Groups() {
   const { session } = useStore()
@@ -13,6 +14,7 @@ export default function Groups() {
   const [code, setCode] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
+  const [openRules, setOpenRules] = useState<string | null>(null)
 
   if (!session) {
     return (
@@ -64,8 +66,19 @@ export default function Groups() {
                 <button onClick={() => share(g.invite_code, g.name)} className="rounded-xl bg-treble px-4 py-2 text-sm font-bold text-white">
                   {copied === g.invite_code ? t('groups.copied') : t('groups.share')}
                 </button>
+                <button onClick={() => setOpenRules(openRules === g.id ? null : g.id)} aria-expanded={openRules === g.id} aria-controls={`rules-${g.id}`}
+                  className="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold ring-1 ring-white/15">
+                  {t('groups.rules')}
+                  <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${g.scoring ? 'bg-bull text-felt' : 'bg-board-2 text-chalk'}`}>{g.scoring ? t('groups.rulesCustom') : t('groups.rulesDefault')}</span>
+                  <svg aria-hidden viewBox="0 0 12 12" className={`size-3 transition-transform ${openRules === g.id ? 'rotate-180' : ''}`}><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
                 {g.owner !== session.user.id && <button onClick={() => leave(g.id)} className="rounded-xl px-4 py-2 text-sm text-wire ring-1 ring-wire/40">{t('groups.leave')}</button>}
               </div>
+              {openRules === g.id && (
+                <div id={`rules-${g.id}`} className="mt-4 border-t hairline pt-4">
+                  <GroupRules group={g} isOwner={g.owner === session.user.id} onSaved={reload} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -32,7 +32,11 @@ export type Tip = { match_id: string; winner: string; s1: number | null; s2: num
 
 export type Picks = Record<string, string>
 
-export type Group = { id: string; name: string; invite_code: string; owner: string }
+export type Group = {
+  id: string; name: string; invite_code: string; owner: string
+  scoring: Partial<import('./darts').Scoring> | null
+  scoring_updated_at: string | null
+}
 
 export type LeaderRow = {
   user_id: string
@@ -42,5 +46,6 @@ export type LeaderRow = {
   bracket_points: number
   correct: number
   exact: number
+  near: number
   tipped: number
 }

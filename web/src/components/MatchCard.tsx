@@ -43,7 +43,7 @@ export function MatchCard({ m, players, tip, now, onOpen }: { m: Match; players:
         {st === 'done' && res ? (
           <>
             <span className={res.correct ? 'font-bold text-double' : 'font-bold text-miss'}>
-              {res.exact ? t('card.exact') : res.correct ? t('card.correct') : t('card.miss')}
+              {res.exact ? t('card.exact') : res.near ? t('card.near') : res.correct ? t('card.correct') : t('card.miss')}
             </span>
             <span className="truncate text-wire">{tipText}</span>
             <span className={`ml-auto font-display text-[22px] font-black ${res.pts ? 'text-bull' : 'text-wire'}`}>{res.pts ? `+${res.pts}` : '0'}</span>

@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { useGroups } from '../lib/useGroups'
 import type { LeaderRow } from '../lib/types'
 import { useI18n } from '../lib/i18n'
+import { scoringOf } from '../lib/darts'
 
 export default function Leaderboard() {
   const { session, matches } = useStore()
@@ -13,6 +14,8 @@ export default function Leaderboard() {
   const [grp, setGrp] = useState<string | null>(null)
   const [rows, setRows] = useState<LeaderRow[] | null>(null)
   const finished = [...matches.values()].filter((m) => m.winner).length
+  const group = groups.find((g) => g.id === grp)
+  const rules = scoringOf(group?.scoring)
 
   useEffect(() => {
     if (!session) return
@@ -32,16 +35,21 @@ export default function Leaderboard() {
   return (
     <div className="max-w-2xl">
       <h1 className="mb-4 font-display text-5xl leading-none font-black">{t('lb.title')}</h1>
-      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4" role="tablist" aria-label={t('lb.choose')}>
+      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4">
+        <div className="flex gap-2" role="tablist" aria-label={t('lb.choose')}>
         <button role="tab" aria-selected={grp === null} onClick={() => setGrp(null)}
           className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold ${grp === null ? 'bg-chalk text-felt' : 'bg-board'}`}>{t('lb.all')}</button>
         {groups.map((g) => (
           <button key={g.id} role="tab" aria-selected={grp === g.id} onClick={() => setGrp(g.id)}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold ${grp === g.id ? 'bg-chalk text-felt' : 'bg-board'}`}>{g.name}</button>
         ))}
+        </div>
         <Link to="/gruppen" className="shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold text-wire ring-1 ring-wire/40">{t('lb.addGroup')}</Link>
       </div>
       <p className="mb-3 text-sm text-wire">{t('lb.played', { n: finished })}</p>
+      {group?.scoring && (
+        <p className="mb-3 text-sm text-wire">{t('lb.customRules')} <Link to="/gruppen" className="font-semibold text-chalk underline">{t('lb.seeRules')}</Link></p>
+      )}
       {rows === null ? <p className="text-wire">{t('app.loading')}</p> : rows.length === 0 ? <p className="text-wire">{t('lb.nobody')}</p> : (
         <ol>
           {rows.map((r, i) => {
@@ -53,7 +61,7 @@ export default function Leaderboard() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{r.display_name}{me && <span className="text-wire"> {t('lb.you')}</span>}</span>
                   <span className="block text-xs text-wire">
-                    {t('lb.stats', { c: r.correct, t: r.tipped, e: r.exact })}{r.bracket_points ? t('lb.bracketPts', { n: r.bracket_points }) : ''}
+                    {[rules.matches && t('lb.stats', { c: r.correct, t: r.tipped, e: r.exact, n: r.near }), rules.bracket && r.bracket_points ? t('lb.bracketPts', { n: r.bracket_points }) : ''].filter(Boolean).join(' · ')}
                   </span>
                 </span>
                 <span className="font-display text-3xl font-black tabular">{r.points}</span>

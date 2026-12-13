@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
-import { applyPick, bracketPlayers, BRACKET_POINTS, eliminated, fmtCountdown, matchId, pickState, reached, roundKey, type PickState } from '../lib/darts'
+import { applyPick, bracketPlayers, DEFAULT_SCORING, eliminated, fmtCountdown, matchId, pickState, reached, roundKey, type PickState } from '../lib/darts'
 import { useI18n, type Key } from '../lib/i18n'
 import type { Match, Player } from '../lib/types'
 import { Avatar } from '../components/Avatar'
@@ -122,7 +122,7 @@ export default function Bracket() {
             <p className="text-wire">{t('bracket.locked')}</p>
           ) : (
             <p className="text-wire">
-              {t('bracket.howto', { pts: BRACKET_POINTS.slice(1).join(' / ') })} {bracketLock && <b className="text-chalk">{t('bracket.deadline', { c: fmtCountdown(bracketLock, t, now) })}</b>}
+              {t('bracket.howto', { pts: DEFAULT_SCORING.bracket_points.join(' / ') })} {bracketLock && <b className="text-chalk">{t('bracket.deadline', { c: fmtCountdown(bracketLock, t, now) })}</b>}
             </p>
           )}
           <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">

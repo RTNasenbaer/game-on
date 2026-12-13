@@ -8,7 +8,7 @@ export function useGroups() {
   const [groups, setGroups] = useState<Group[]>([])
   const reload = useCallback(async () => {
     if (!session) { setGroups([]); return }
-    const { data } = await supabase.from('groups').select('id,name,invite_code,owner').order('created_at')
+    const { data } = await supabase.from('groups').select('id,name,invite_code,owner,scoring,scoring_updated_at').order('created_at')
     setGroups((data as Group[]) ?? [])
   }, [session])
   useEffect(() => { reload() }, [reload])

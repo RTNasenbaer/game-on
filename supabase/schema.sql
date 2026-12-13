@@ -239,37 +239,124 @@ begin
   return g;
 end $$;
 
--- Rangliste: global (grp null) oder für eine Gruppe, in der man Mitglied ist.
-create or replace function public.leaderboard(grp uuid default null)
+-- ---------- Punkteregeln ----------
+-- Standardregeln (globale Rangliste und alle Gruppen ohne eigene Regeln). Hergeleitet mit
+-- der Balance-Simulation in sim/ (20 000 simulierte Turniere, siehe README):
+--   Sieger 2 · exakt +2 · knapp daneben +1 · Faktor pro zusätzlichem Satz zum Sieg +1
+--   (Best of 5 ×1, 7 ×2, 9 ×3, 11 ×4, 13 ×5) · Tipp-Baum 1/2/3/4/6/8/12
+create or replace function public.default_scoring()
+returns jsonb language sql immutable as $$
+  select '{"matches":true,"winner":2,"exact":2,"near":1,"incremental":true,"factor":1,
+           "bracket":true,"bracket_points":[1,2,3,4,6,8,12]}'::jsonb
+$$;
+
+alter table public.groups add column if not exists scoring jsonb;             -- null = Standardregeln
+alter table public.groups add column if not exists scoring_updated_at timestamptz;
+
+/** Gültige Regeln? Wirft eine verständliche Fehlermeldung, sonst die bereinigten Regeln. */
+create or replace function public.normalize_scoring(r jsonb)
+returns jsonb language plpgsql immutable as $$
+declare d jsonb := public.default_scoring(); o jsonb; k text; v numeric; i int;
+begin
+  if r is null or jsonb_typeof(r) <> 'object' then raise exception 'scoring: object expected'; end if;
+  o := d || (r - array(select jsonb_object_keys(r) except select jsonb_object_keys(d)));
+  foreach k in array array['matches','incremental','bracket'] loop
+    if jsonb_typeof(o->k) <> 'boolean' then raise exception 'scoring: % must be boolean', k; end if;
+  end loop;
+  foreach k in array array['winner','exact','near'] loop
+    if jsonb_typeof(o->k) <> 'number' then raise exception 'scoring: % must be a number', k; end if;
+    v := (o->>k)::numeric;
+    if v <> trunc(v) or v < 0 or v > 20 then raise exception 'scoring: % must be a whole number 0–20', k; end if;
+  end loop;
+  if jsonb_typeof(o->'factor') <> 'number' then raise exception 'scoring: factor must be a number'; end if;
+  v := (o->>'factor')::numeric;
+  if v < 0.25 or v > 2 or (v * 4) <> trunc(v * 4) then raise exception 'scoring: factor must be 0.25–2 in steps of 0.25'; end if;
+  if jsonb_typeof(o->'bracket_points') <> 'array' or jsonb_array_length(o->'bracket_points') <> 7 then
+    raise exception 'scoring: bracket_points needs 7 numbers'; end if;
+  for i in 0..6 loop
+    if jsonb_typeof(o->'bracket_points'->i) <> 'number' then raise exception 'scoring: bracket_points must be numbers'; end if;
+    v := (o->'bracket_points'->>i)::numeric;
+    if v <> trunc(v) or v < 0 or v > 50 then raise exception 'scoring: bracket points must be whole numbers 0–50'; end if;
+  end loop;
+  if not (o->>'matches')::boolean and not (o->>'bracket')::boolean then
+    raise exception 'scoring: at least match tips or the bracket must count'; end if;
+  return o;
+end $$;
+
+create or replace function public.effective_scoring(grp uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce((select g.scoring from public.groups g where g.id = grp), public.default_scoring())
+$$;
+
+/** Punkte eines Spieltipps nach Regeln r. Satzstände sind aus Sicht von Spieler 1/2 gespeichert. */
+create or replace function public.tip_points(r jsonb, best_of int,
+  t_winner text, t_s1 int, t_s2 int, m_winner text, m_s1 int, m_s2 int)
+returns int language sql immutable as $$
+  select case
+    when not (r->>'matches')::boolean or m_winner is null or t_winner is distinct from m_winner then 0
+    else (with f as (
+      select case when (r->>'incremental')::boolean
+                  then 1 + (r->>'factor')::numeric * (((best_of + 1) / 2) - 3) else 1 end as x)
+      select (round((r->>'winner')::numeric * x)
+        + case
+            when t_s1 is null or m_s1 is null then 0
+            when t_s1 = m_s1 and t_s2 = m_s2 then round((r->>'exact')::numeric * x)
+            when abs(least(t_s1, t_s2) - least(m_s1, m_s2)) = 1 then round((r->>'near')::numeric * x)
+            else 0 end)::int
+      from f)
+  end
+$$;
+
+/** Nur der Gründer ändert die Regeln seiner Gruppe. null setzt auf Standard zurück. */
+create or replace function public.set_group_scoring(grp uuid, rules jsonb)
+returns public.groups language plpgsql security definer set search_path = public as $$
+declare g public.groups;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  select * into g from public.groups where id = grp;
+  if not found or g.owner <> auth.uid() then raise exception 'only the group owner can change the rules'; end if;
+  update public.groups
+     set scoring = case when rules is null then null else public.normalize_scoring(rules) end,
+         scoring_updated_at = now()
+   where id = grp returning * into g;
+  return g;
+end $$;
+
+-- Rangliste: global (grp null, Standardregeln) oder für eine Gruppe, in der man Mitglied ist
+-- (mit deren Regeln).
+drop function if exists public.leaderboard(uuid);
+create function public.leaderboard(grp uuid default null)
 returns table(user_id uuid, display_name text, points int, match_points int, bracket_points int,
-              correct int, exact int, tipped int)
+              correct int, exact int, near int, tipped int)
 language sql stable security definer set search_path = public as $$
-  with users as (
+  with r as (select public.effective_scoring(grp) as r),
+  users as (
     select p.id, p.display_name from public.profiles p
     where grp is null or exists(select 1 from public.group_members gm where gm.group_id = grp and gm.user_id = p.id)
   ),
   mt as (
     select t.user_id,
-      sum(case when t.winner = m.winner then 2 * public.round_mult(m.round)
-               + case when t.s1 = m.s1 and t.s2 = m.s2 then 3 * public.round_mult(m.round) else 0 end
-          else 0 end)::int as pts,
+      sum(public.tip_points(r.r, m.best_of, t.winner, t.s1, t.s2, m.winner, m.s1, m.s2))::int as pts,
       count(*) filter (where t.winner = m.winner)::int as correct,
       count(*) filter (where t.winner = m.winner and t.s1 = m.s1 and t.s2 = m.s2)::int as exact,
+      count(*) filter (where t.winner = m.winner and not (t.s1 = m.s1 and t.s2 = m.s2)
+                        and abs(least(t.s1, t.s2) - least(m.s1, m.s2)) = 1)::int as near,
       count(*)::int as tipped
-    from public.tips t join public.matches m on m.id = t.match_id
+    from public.tips t join public.matches m on m.id = t.match_id, r
     where m.winner is not null
     group by t.user_id
   ),
   bt as (
-    select b.user_id, sum(public.bracket_points(m.round))::int as pts
+    select b.user_id, sum((r.r->'bracket_points'->>(m.round - 1))::int)::int as pts
     from public.brackets b
-    join public.matches m on m.winner is not null and b.picks ->> m.id = m.winner
+    join public.matches m on m.winner is not null and b.picks ->> m.id = m.winner, r
+    where (r.r->>'bracket')::boolean
     group by b.user_id
   )
   select u.id, u.display_name,
          coalesce(mt.pts,0) + coalesce(bt.pts,0),
          coalesce(mt.pts,0), coalesce(bt.pts,0),
-         coalesce(mt.correct,0), coalesce(mt.exact,0), coalesce(mt.tipped,0)
+         coalesce(mt.correct,0), coalesce(mt.exact,0), coalesce(mt.near,0), coalesce(mt.tipped,0)
   from users u
   left join mt on mt.user_id = u.id
   left join bt on bt.user_id = u.id
@@ -278,6 +365,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 grant execute on function public.leaderboard(uuid) to authenticated;
+grant execute on function public.set_group_scoring(uuid, jsonb) to authenticated;
 grant execute on function public.create_group(text) to authenticated;
 grant execute on function public.join_group(text) to authenticated;
 
@@ -331,5 +419,6 @@ grant select, delete on public.group_members to authenticated;
 grant execute on function public.match_locked(public.matches), public.is_match_locked(text),
   public.bracket_locked(), public.tip_valid(text, text, int, int), public.is_group_member(uuid),
   public.round_mult(int), public.bracket_points(int), public.touch_updated_at(), public.keep_start_time(),
-  public.leaderboard(uuid), public.create_group(text), public.join_group(text), public.delete_my_account()
+  public.leaderboard(uuid), public.set_group_scoring(uuid, jsonb), public.default_scoring(),
+  public.create_group(text), public.join_group(text), public.delete_my_account()
   to authenticated;

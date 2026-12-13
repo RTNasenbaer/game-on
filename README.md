@@ -55,13 +55,17 @@ Ergebnisse kommen automatisch, Punkte werden live verteilt.
 
 ## Punkte
 
-**Spieltipps.** In späteren Runden zählt jeder Tipp mehr.
+**Spieltipps.** Je länger das Spiel, desto schwerer der Tipp und desto mehr Punkte. Grundwert × (1 + Sätze zum Sieg − 3): Best of 5 zählt einfach, Best of 13 fünffach.
 
-| Runde | Richtiger Sieger | Zusätzlich für exaktes Ergebnis |
-|---|---:|---:|
-| 1. bis 3. Runde | 2 | +3 |
-| Achtelfinale, Viertelfinale | 4 | +6 |
-| Halbfinale, Finale | 6 | +9 |
+| Runde | Best of | Richtiger Sieger | Exaktes Ergebnis, extra | Einen Satz daneben, extra |
+|---|---:|---:|---:|---:|
+| 1. und 2. Runde | 5 | 2 | +2 | +1 |
+| 3. Runde, Achtelfinale | 7 | 4 | +4 | +2 |
+| Viertelfinale | 9 | 6 | +6 | +3 |
+| Halbfinale | 11 | 8 | +8 | +4 |
+| Finale | 13 | 10 | +10 | +5 |
+
+„Einen Satz daneben“ heißt: Sieger richtig, Verlierer hat genau einen Satz mehr oder weniger (3:1 getippt, 3:2 gespielt).
 
 **Tipp-Baum.** Für jeden Spieler, den du richtig in die nächste Runde getippt hast:
 
@@ -70,6 +74,29 @@ Ergebnisse kommen automatisch, Punkte werden live verteilt.
 | 1 | 2 | 3 | 4 | 6 | 8 | 12 |
 
 Ein perfekter Baum bringt 64 + 64 + 48 + 32 + 24 + 16 + 12 = **260 Punkte**.
+
+**Eigene Regeln pro Gruppe.** Der Gründer einer Gruppe kann unter *Gruppen → Punkteregeln* festlegen, was zählt: Spieltipps und Tipp-Baum an oder aus, Punkte für Sieger, exaktes und knappes Ergebnis, den Aufschlag für längere Spiele (+25 % bis +200 % pro Satz oder ganz aus) und die Baum-Punkte pro Runde. Die Datenbank prüft jede Eingabe ([`set_group_scoring`](supabase/schema.sql)), nur der Gründer darf ändern, und die Rangliste der Gruppe rechnet sofort und rückwirkend neu. Die globale Rangliste nutzt immer die Standardregeln.
+
+### Warum diese Werte
+
+Die Standardregeln kommen aus einer Simulation ([`sim/`](sim/)): 20 000 komplette WMs mit 128 Spielern, echten Best-of-Längen und Überraschungen, getippt von 12 Leuten vom Experten bis zum Zufallstipper. Jede Variante läuft auf denselben Turnieren, also zeigen Unterschiede nur die Regeln. 586 Varianten im Raster, die besten dann einzeln geprüft.
+
+| | Bisher (2 / +3, Faktor nach Runde) | Jetzt |
+|---|---:|---:|
+| Anteil exakter Ergebnisse an den Spielpunkten | 33 % | 21 % |
+| Wie gut Wissen den Endstand vorhersagt (Rangkorrelation) | 0,837 | 0,854 |
+| Bester Tipper gewinnt die Runde | 34 % | 36 % |
+| … in einer ausgeglichenen Freundesrunde (Rangkorrelation) | 0,546 | 0,574 |
+| Punkte ab dem Viertelfinale | 8 % | 11 % |
+| Sieger nach dem Achtelfinale ≠ Endsieger | 30 % | 32 % |
+
+Exakte Ergebnisse sind jetzt ein Bonus statt der halben Miete, Wissen zählt mehr als Glück, die letzte Turnierwoche bleibt spannend. Der „Knapp daneben“-Bonus belohnt eine gute Einschätzung, auch wenn ein Satz anders lief. Getestet wurde auch die Trick-Strategie „immer das mittlere Ergebnis tippen“: Sie bringt keinen Vorteil.
+
+```bash
+node sim/balance.mjs 20000          # einzelne Regeln
+node sim/check.mjs 20000            # Kandidaten im Vergleich (GROUP=friends, MIDDLE=1)
+node sim/grid.mjs 12000             # Rastersuche
+```
 
 ## So funktioniert es
 
@@ -219,6 +246,7 @@ Jeder Push auf `main` baut die Website und veröffentlicht sie auf GitHub Pages 
 │   └── android/            Capacitor-Projekt
 ├── sync/                   Wikipedia → Supabase (+ Tests)
 ├── supabase/               Datenbankschema mit Sicherheitsregeln, Sicherheitstest
+├── sim/                    Balance-Simulation für das Punktesystem
 ├── admin/                  Admin-Skripte (Passwort zurücksetzen)
 ├── design/                 Design-Sheet
 └── .github/workflows/      Website-Deploy, Reserve-Sync

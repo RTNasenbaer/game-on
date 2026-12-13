@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useStore } from '../lib/store'
-import { BRACKET_POINTS } from '../lib/darts'
+import { DEFAULT_SCORING } from '../lib/darts'
+import { MaxLine, RulesTable } from '../components/Rules'
 import { useI18n } from '../lib/i18n'
 
 const input = 'w-full rounded-xl bg-board px-4 py-3 ring-1 ring-white/10 placeholder:text-wire/60 focus:ring-bull outline-none'
@@ -14,15 +15,11 @@ function Rules() {
       <h2 className="mb-3 font-display text-3xl font-extrabold">{t('rules.title')}</h2>
       <div className="space-y-4 text-sm text-wire">
         <p><b className="text-chalk">{t('rules.matchTitle')}</b> {t('rules.match')}</p>
-        <table className="w-full text-left">
-          <thead><tr className="text-chalk"><th className="py-1 font-semibold">{t('rules.round')}</th><th className="font-semibold">{t('rules.winner')}</th><th className="font-semibold">{t('rules.exact')}</th></tr></thead>
-          <tbody className="tabular">
-            <tr className="border-t hairline"><td className="py-1">{t('rules.r13')}</td><td>2</td><td>+3</td></tr>
-            <tr className="border-t hairline"><td className="py-1">{t('rules.r45')}</td><td>4</td><td>+6</td></tr>
-            <tr className="border-t hairline"><td className="py-1">{t('rules.r67')}</td><td>6</td><td>+9</td></tr>
-          </tbody>
-        </table>
-        <p><b className="text-chalk">{t('rules.bracketTitle')}</b> {t('rules.bracket', { pts: BRACKET_POINTS.slice(1).join(', ') })}</p>
+        <p>{t('rules.matchMore')}</p>
+        <RulesTable scoring={DEFAULT_SCORING} />
+        <p><b className="text-chalk">{t('rules.bracketTitle')}</b> {t('rules.bracket', { pts: DEFAULT_SCORING.bracket_points.join(', '), champ: DEFAULT_SCORING.bracket_points[6] })}</p>
+        <MaxLine scoring={DEFAULT_SCORING} />
+        <p>{t('rules.groupNote')}</p>
         <p>{t('rules.hidden')}</p>
       </div>
     </section>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import type { Match, Player } from '../lib/types'
-import { fmtCountdown, fmtDay, fmtTime, matchState, roundKey, roundMult, scoreOptions, tipPoints } from '../lib/darts'
+import { fmtCountdown, fmtDay, fmtTime, DEFAULT_SCORING, matchState, pointsFor, roundKey, scoreOptions, tipPoints } from '../lib/darts'
 import { useI18n } from '../lib/i18n'
 import { countryName } from '../lib/flags'
 import { Avatar } from './Avatar'
@@ -82,7 +82,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
   }
 
   const res = tipPoints(m, mine)
-  const mult = roundMult(m.round)
+  const pts = pointsFor(DEFAULT_SCORING, m.best_of)
   const dirty = winner !== (mine?.winner ?? null) || JSON.stringify(score) !== JSON.stringify(mine && mine.s1 != null ? [Math.max(mine.s1, mine.s2!), Math.min(mine.s1, mine.s2!)] : null)
   const share = others?.length ? Math.round((others.filter((o) => o.winner === m.p1).length / others.length) * 100) : null
 
@@ -136,7 +136,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
                 <h3 className="font-display text-2xl font-extrabold">{t('sheet.whoWins')}</h3>
                 {m.start_time && <span className="text-xs text-wire">{fmtCountdown(m.start_time, t, now)}</span>}
               </div>
-              <p className="mb-3 text-sm text-wire">{t('sheet.pointsHint', { a: 2 * mult, b: 3 * mult })}</p>
+              <p className="mb-3 text-sm text-wire">{pts.near ? t('sheet.pointsHint', { a: pts.winner, b: pts.exact, c: pts.near }) : t('sheet.pointsHintNoNear', { a: pts.winner, b: pts.exact })}</p>
               <div className="grid grid-cols-2 gap-2">
                 {[p1, p2].map((p) => p && (
                   <button key={p.id} aria-pressed={winner === p.id} onClick={() => { setWinner(p.id); setMsg(null) }}
@@ -187,7 +187,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
               <b>{mine ? `${players.get(mine.winner)?.name ?? ''}${mine.s1 != null ? ` ${Math.max(mine.s1, mine.s2!)}:${Math.min(mine.s1, mine.s2!)}` : ''}` : t('sheet.none')}</b>
               {res && <span className={`ml-auto font-display text-2xl font-black ${res.pts ? 'text-bull' : 'text-wire'}`}>{res.pts ? `+${res.pts}` : '0'}</span>}
             </div>
-            {res && <p className={`mt-1 text-sm font-semibold ${res.correct ? 'text-double' : 'text-miss'}`}>{res.exact ? t('card.exact') : res.correct ? t('card.correct') : t('card.miss')}</p>}
+            {res && <p className={`mt-1 text-sm font-semibold ${res.correct ? 'text-double' : 'text-miss'}`}>{res.exact ? t('card.exact') : res.near ? t('card.near') : res.correct ? t('card.correct') : t('card.miss')}</p>}
 
             {others && others.length > 0 && (
               <div className="mt-5">
