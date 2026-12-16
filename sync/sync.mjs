@@ -88,9 +88,10 @@ const parseScore = (s) => {
 };
 /** Spielerzelle im Spielplan, z. B. „'''[[Joe Cullen (darts player)|Joe Cullen]]''' 96.96“ oder „Greg Ritchie 93.94“. */
 const parsePlayerCell = (s) => {
+  s = (s || '').replace(/^\s*style="[^"]*"\s*\|/, '');
   const avg = (s || '').replace(/'''?/g, '').match(/\s(\d{2,3}\.\d{1,2})\s*$/);
   const { name } = parseLink((s || '').replace(/\s\d{2,3}\.\d{1,2}\s*$/, ''));
-  return { name, avg: avg ? +avg[1] : null };
+  return { name: name || null, avg: avg ? +avg[1] : null };
 };
 
 const clean = (s) => (s || '').replace(/'''?/g, '').replace(/&nbsp;/g, ' ').replace(/<[^>]+>/g, '').trim();
@@ -208,9 +209,19 @@ export function build(text) {
     for (let s = 1; s <= count; s++) {
       matches.set(matchId(r, s), { id: matchId(r, s), round: r, slot: s, best_of: BEST_OF[r],
         p1: null, p2: null, s1: null, s2: null, avg1: null, avg2: null, sets: null,
-        start_time: null, match_no: null, winner: null });
+        start_time: null, start_estimated: false, match_no: null, winner: null });
     }
   }
+
+  const lastName = (n) => n.split(' ').at(-1).toLowerCase();
+  const feederPlayer = (team, feeder) => {
+    if (!team?.name || !feeder) return null;
+    const cands = [feeder.p1, feeder.p2].filter(Boolean);
+    const id = slug(team.name);
+    if (cands.includes(id)) return id;
+    const same = cands.filter((c) => lastName(players.get(c).name) === lastName(team.name));
+    return same.length === 1 ? same[0] : null;
+  };
 
   // Runden 1–4 aus den Sektions-Brackets
   sections.forEach((rounds, secIdx) => {
@@ -220,8 +231,15 @@ export function build(text) {
       for (let m = 1; m <= perSec; m++) {
         const a = teams[2 * m - 1] || {}; const b = teams[2 * m] || {};
         const ta = parseTeam(a.team); const tb = parseTeam(b.team);
-        const match = matches.get(matchId(r, secIdx * perSec + m));
-        match.p1 = addPlayer(ta, a.seed); match.p2 = addPlayer(tb, b.seed);
+        const slot = secIdx * perSec + m;
+        const match = matches.get(matchId(r, slot));
+        if (r === 1) { match.p1 = addPlayer(ta, a.seed); match.p2 = addPlayer(tb, b.seed); }
+        else {
+          // Ab Runde 2 kann nur ein Spieler aus dem Vorrundenspiel dastehen. Abweichende
+          // Schreibweisen („Robert Owen“ statt „Rob Owen“) über den Nachnamen zuordnen.
+          match.p1 = feederPlayer(ta, matches.get(matchId(r - 1, 2 * slot - 1)));
+          match.p2 = feederPlayer(tb, matches.get(matchId(r - 1, 2 * slot)));
+        }
         match.s1 = toInt(a.score); match.s2 = toInt(b.score);
         match.avg1 = ta?.avg ?? null; match.avg2 = tb?.avg ?? null;
       }
@@ -244,7 +262,7 @@ export function build(text) {
           if (wb) m.p2 = wb;
         }
         if (m.p1 && m.p2) byPair.set(`${m.round}:${pairKey(m.p1, m.p2)}`, m);
-        const row = schedule.find((x) => x.round === r && m.p1 && m.p2 && pairKey(slug(x.p1), slug(x.p2)) === pairKey(m.p1, m.p2));
+        const row = schedule.find((x) => x.round === r && m.p1 && m.p2 && x.p1 && x.p2 && pairKey(slug(x.p1), slug(x.p2)) === pairKey(m.p1, m.p2));
         if (row) {
           m.start_time = row.start; m.match_no = row.no;
           const flip = slug(row.p1) !== m.p1;
@@ -259,11 +277,34 @@ export function build(text) {
   };
   resolve();
 
+  estimateStartTimes(matches, schedule);
+
   for (const p of quals.values()) {
     const id = slug(p.name);
     if (players.has(id) && !players.get(id).wiki_title) players.get(id).wiki_title = p.link;
   }
   return { players: [...players.values()], matches: [...matches.values()], scheduleRows: schedule.length };
+}
+
+/**
+ * Wikipedia führt alle Sessions bis zum Finale, trägt die Spieler aber erst spät ein. Ein Spiel
+ * ohne eigene Spielplanzeile bekommt deshalb den frühesten freien Termin seiner Runde, der nach
+ * seinen beiden Vorrunden-Spielen liegt (start_estimated). Das echte Spiel kann nicht früher
+ * stattfinden, also sperren Tipps nie zu spät. Steht die Paarung später im Spielplan, gilt deren Zeit.
+ */
+export function estimateStartTimes(matches, schedule) {
+  const used = new Set([...matches.values()].filter((m) => m.match_no).map((m) => m.match_no));
+  for (let r = 2; r <= 7; r++) {
+    const free = schedule.filter((x) => x.round === r && !used.has(x.no)).sort((a, b) => a.start.localeCompare(b.start));
+    if (!free.length) continue;
+    for (const m of [...matches.values()].filter((x) => x.round === r && !x.start_time)) {
+      const feeders = [2 * m.slot - 1, 2 * m.slot].map((s) => matches.get(matchId(r - 1, s))?.start_time).filter(Boolean).sort();
+      const after = feeders.at(-1);
+      const slot = free.find((x) => !after || x.start > after) ?? free[0];
+      m.start_time = slot.start;
+      m.start_estimated = true;
+    }
+  }
 }
 
 /** Freie Fotos (Wikimedia Commons) über die Wikipedia-PageImages-API, mit Urheber und Lizenz. */
@@ -389,6 +430,9 @@ export async function main() {
   if (changed.length > MAX_CHANGED_WINNERS)
     throw new Error(`${changed.length} feststehende Sieger würden sich ändern (${changed.map((m) => m.id).join(', ')}). Abbruch, bitte Wikipedia prüfen.`);
   if (changed.length) console.warn(`Korrigierte Sieger: ${changed.map((m) => m.id).join(', ')}`);
+  // Fehlt auf Wikipedia ein Ländercode (z. B. {{PDCFlag|Name}} ohne Land), bekannten Wert behalten
+  const known = new Map((await rest('players?select=id,country')).map((p) => [p.id, p.country]));
+  for (const p of players) p.country ??= known.get(p.id) ?? null;
   await hostPhotos(players);
   await upsert('players', players);
   await upsert('matches', matches);

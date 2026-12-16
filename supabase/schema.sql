@@ -14,6 +14,10 @@ create table if not exists public.players (
   updated_at  timestamptz not null default now()
 );
 
+-- Termin geschätzt: Paarung steht noch nicht im Wikipedia-Spielplan, start_time ist der
+-- frühestmögliche Session-Termin der Runde (Tippschluss spätestens dann).
+alter table public.matches add column if not exists start_estimated boolean not null default false;
+
 -- Fotos liegen selbst gehostet im Storage (keine Verbindung der Besucher zu Wikimedia)
 alter table public.players add column if not exists photo_src text;          -- Original-URL bei Wikimedia
 alter table public.players add column if not exists photo_author text;

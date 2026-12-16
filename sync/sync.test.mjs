@@ -9,7 +9,8 @@ test('Auslosung: 128 Spieler, 127 Spiele, alle mit Land, R1 komplett terminiert'
   const { players, matches } = build(text);
   assert.equal(players.length, 128);
   assert.equal(matches.length, 127);
-  assert.deepEqual(players.filter((p) => !p.country).map((p) => p.name), []);
+  // Wikipedia führt einzelne Spieler nur als {{PDCFlag|Name}} ohne Land; die Datenbank behält dann den bekannten Wert
+  assert.ok(players.filter((p) => !p.country).length <= 2, players.filter((p) => !p.country).map((p) => p.name).join());
   assert.equal(matches.filter((m) => m.round === 1 && m.start_time).length, 64);
   assert.equal(players.filter((p) => p.seed).length, 32);
 });
@@ -55,4 +56,40 @@ test('Turnierbaum: verlinkter Name im PDCFlag wird bereinigt', () => {
   const { players } = build(t);
   assert.equal(players.find((p) => p.id === 'luke-littler').name, 'Luke Littler');
   assert.deepEqual(players.filter((p) => /[[\]{}|]/.test(p.name)).map((p) => p.name), []);
+});
+
+test('Spielplan ohne Spieler: jedes Spiel ab Runde 2 bekommt den frühestmöglichen Termin', () => {
+  const { matches } = build(text);
+  const byId = new Map(matches.map((m) => [m.id, m]));
+  for (const m of matches.filter((x) => x.round > 1)) {
+    assert.ok(m.start_time, `${m.id} hat einen Tippschluss`);
+    for (const s of [2 * m.slot - 1, 2 * m.slot]) {
+      const f = byId.get(`R${m.round - 1}-${String(s).padStart(2, '0')}`);
+      assert.ok(m.start_time > f.start_time, `${m.id} liegt nach ${f.id}`);
+    }
+    if (m.start_estimated) assert.equal(m.match_no, null);
+  }
+  assert.ok(matches.filter((m) => m.round === 1).every((m) => !m.start_estimated));
+});
+
+test('Spielplan: leere Spielerzellen ergeben keine Namen', async () => {
+  const { parseSchedule } = await import('./sync.mjs');
+  const rows = parseSchedule(`==Schedule==
+{{hidden begin|title=Sunday, 20 December 2026}}
+|+ '''Afternoon session (12:30 [[Greenwich Mean Time|GMT]])'''
+|-
+| '''65''' || rowspan="4" | 2 || style="text-align:center;" |  ||  || style="text-align:center;" |  ||  ||  ||  ||  || 
+|-
+| '''66''' || style="text-align:center;" | '''[[Luke Littler]]''' 101.2 || {{dart score|3|1}} || style="text-align:center;" | [[Adam Sevada]] 88.0 || 
+==Next==`);
+  assert.equal(rows.length, 2);
+  assert.deepEqual([rows[0].round, rows[0].p1, rows[0].p2, rows[0].start], [2, null, null, '2026-12-20T12:30:00.000Z']);
+  assert.deepEqual([rows[1].p1, rows[1].p2, rows[1].s1, rows[1].s2], ['Luke Littler', 'Adam Sevada', 3, 1]);
+});
+
+test('Turnierbaum: andere Schreibweise ab Runde 2 erzeugt keinen Geister-Spieler', () => {
+  const { players, matches } = build(text.replace(/(RD2-team0\d = \{\{PDCFlag\|)Rob Owen\|/, '$1Robert Owen|'));
+  assert.equal(players.length, 128);
+  assert.ok(!players.some((p) => p.id === 'robert-owen'));
+  assert.ok(matches.some((m) => m.round === 2 && (m.p1 === 'rob-owen' || m.p2 === 'rob-owen')));
 });

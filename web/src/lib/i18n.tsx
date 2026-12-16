@@ -54,6 +54,7 @@ const de = {
 
   'sheet.bestOfSets': 'Best of {n} Sätzen',
   'sheet.session': '{day}, Session ab {time} Uhr',
+  'sheet.sessionEstimated': 'Termin noch offen. Tippschluss spätestens {day}, {time} Uhr',
   'sheet.close': 'Schließen',
   'sheet.vs': '{a} gegen {b}',
   'sheet.seed': 'Setzplatz {n}',
@@ -326,6 +327,7 @@ const en: Record<Key, string> = {
 
   'sheet.bestOfSets': 'Best of {n} sets',
   'sheet.session': '{day}, session starts {time}',
+  'sheet.sessionEstimated': 'Not scheduled yet. Tips close by {day}, {time} at the latest',
   'sheet.close': 'Close',
   'sheet.vs': '{a} vs {b}',
   'sheet.seed': 'Seed {n}',

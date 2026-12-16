@@ -16,7 +16,7 @@ export default function Matches() {
     const byDay = new Map<string, Match[]>()
     const rest: Match[] = []
     for (const m of matches.values()) {
-      if (m.start_time) {
+      if (m.start_time && !m.start_estimated) {
         const k = dayKey(m.start_time)
         byDay.set(k, [...(byDay.get(k) ?? []), m])
       } else if (m.p1 || m.p2) rest.push(m)

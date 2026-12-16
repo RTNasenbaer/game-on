@@ -24,6 +24,7 @@ export type Match = {
   avg2: number | null
   sets: [number, number][] | null
   start_time: string | null
+  start_estimated: boolean
   match_no: number | null
   winner: string | null
 }

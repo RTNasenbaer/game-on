@@ -95,7 +95,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
           <div className="text-sm text-wire">
             <span className="font-display text-lg font-extrabold text-chalk">{t(roundKey(m.round))}</span>
             <span> · {t('sheet.bestOfSets', { n: m.best_of })}</span>
-            {m.start_time && <div className="text-xs">{t('sheet.session', { day: fmtDay(m.start_time, locale), time: fmtTime(m.start_time, locale) })}</div>}
+            {m.start_time && <div className="text-xs">{t(m.start_estimated ? 'sheet.sessionEstimated' : 'sheet.session', { day: fmtDay(m.start_time, locale), time: fmtTime(m.start_time, locale) })}</div>}
           </div>
           <button onClick={onClose} className="grid size-10 place-items-center rounded-full bg-board text-xl" aria-label={t('sheet.close')}>×</button>
         </div>

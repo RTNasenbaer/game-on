@@ -35,7 +35,7 @@ export function MatchCard({ m, players, tip, now, onOpen }: { m: Match; players:
           <span className="inline-flex items-center gap-1.5 rounded-full bg-treble px-2 py-0.5 text-xs font-bold text-white">
             <span className="live-dot size-1.5 rounded-full bg-white" />{st === 'live' ? t('card.live') : t('card.soon')}
           </span>
-        ) : m.start_time ? <span>{t('time.clock', { t: fmtTime(m.start_time, locale) })}</span> : <span>{t('matches.tbd')}</span>}
+        ) : m.start_time && !m.start_estimated ? <span>{t('time.clock', { t: fmtTime(m.start_time, locale) })}</span> : <span>{t('matches.tbd')}</span>}
       </div>
       <Row p={p1} seed={p1?.seed} score={m.s1} avg={m.avg1} lose={!!m.winner && m.winner !== m.p1} picked={tip?.winner === m.p1 && st !== 'done'} />
       <Row p={p2} seed={p2?.seed} score={m.s2} avg={m.avg2} lose={!!m.winner && m.winner !== m.p2} picked={tip?.winner === m.p2 && st !== 'done'} />
