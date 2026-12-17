@@ -16,10 +16,11 @@ export default function Matches() {
     const byDay = new Map<string, Match[]>()
     const rest: Match[] = []
     for (const m of matches.values()) {
+      if (!m.p1 && !m.p2) continue // noch kein Spieler bekannt: nicht anzeigen
       if (m.start_time && !m.start_estimated) {
         const k = dayKey(m.start_time)
         byDay.set(k, [...(byDay.get(k) ?? []), m])
-      } else if (m.p1 || m.p2) rest.push(m)
+      } else rest.push(m)
     }
     for (const list of byDay.values()) list.sort((a, b) => a.start_time!.localeCompare(b.start_time!) || (a.match_no ?? 0) - (b.match_no ?? 0))
     return { days: [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b)), unscheduled: rest.sort((a, b) => a.round - b.round || a.slot - b.slot) }
