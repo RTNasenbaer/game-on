@@ -58,6 +58,9 @@ create table if not exists public.profiles (
   display_name  text not null check (char_length(display_name) between 2 and 24),
   created_at    timestamptz not null default now()
 );
+-- Versteckte Mitspieler (z. B. Claude als KI-Mitspieler): sammeln Punkte, erscheinen aber für
+-- niemanden außer sich selbst in Ranglisten, Tipp-Listen oder Profilen. Nur per SQL setzbar.
+alter table public.profiles add column if not exists hidden boolean not null default false;
 
 create table if not exists public.tips (
   user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -100,6 +103,11 @@ $$;
 create or replace function public.is_match_locked(mid text)
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select public.match_locked(m) from public.matches m where m.id = mid), true)
+$$;
+
+create or replace function public.is_hidden(uid uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select hidden from public.profiles where id = uid), false)
 $$;
 
 create or replace function public.bracket_locked()
@@ -166,7 +174,7 @@ drop policy if exists "settings read" on public.app_settings;
 create policy "settings read" on public.app_settings for select using (true);
 
 drop policy if exists "profiles read" on public.profiles;
-create policy "profiles read" on public.profiles for select to authenticated using (true);
+create policy "profiles read" on public.profiles for select to authenticated using (not hidden or id = auth.uid());
 drop policy if exists "profiles update own" on public.profiles;
 create policy "profiles update own" on public.profiles for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
@@ -174,7 +182,7 @@ create policy "profiles update own" on public.profiles for update to authenticat
 -- Eigene Tipps immer sichtbar, fremde erst nach Tippschluss.
 drop policy if exists "tips read" on public.tips;
 create policy "tips read" on public.tips for select to authenticated
-  using (user_id = auth.uid() or public.is_match_locked(match_id));
+  using (user_id = auth.uid() or (public.is_match_locked(match_id) and not public.is_hidden(user_id)));
 drop policy if exists "tips insert" on public.tips;
 create policy "tips insert" on public.tips for insert to authenticated
   with check (user_id = auth.uid() and public.tip_valid(match_id, winner, s1, s2));
@@ -188,7 +196,7 @@ create policy "tips delete" on public.tips for delete to authenticated
 
 drop policy if exists "brackets read" on public.brackets;
 create policy "brackets read" on public.brackets for select to authenticated
-  using (user_id = auth.uid() or public.bracket_locked());
+  using (user_id = auth.uid() or (public.bracket_locked() and not public.is_hidden(user_id)));
 drop policy if exists "brackets insert" on public.brackets;
 create policy "brackets insert" on public.brackets for insert to authenticated
   with check (user_id = auth.uid() and not public.bracket_locked());
@@ -329,7 +337,8 @@ language sql stable security definer set search_path = public as $$
   with r as (select public.effective_scoring(grp) as r),
   users as (
     select p.id, p.display_name from public.profiles p
-    where grp is null or exists(select 1 from public.group_members gm where gm.group_id = grp and gm.user_id = p.id)
+    where (not p.hidden or p.id = auth.uid())
+      and (grp is null or exists(select 1 from public.group_members gm where gm.group_id = grp and gm.user_id = p.id))
   ),
   mt as (
     select t.user_id,
@@ -414,7 +423,7 @@ grant select, delete on public.group_members to authenticated;
 
 -- Hilfsfunktionen, die die Zeilen-Regeln aufrufen, und die RPCs der App
 grant execute on function public.match_locked(public.matches), public.is_match_locked(text),
-  public.bracket_locked(), public.tip_valid(text, text, int, int), public.is_group_member(uuid),
+  public.bracket_locked(), public.is_hidden(uuid), public.tip_valid(text, text, int, int), public.is_group_member(uuid),
   public.touch_updated_at(), public.keep_start_time(),
   public.leaderboard(uuid), public.set_group_scoring(uuid, jsonb), public.default_scoring(),
   public.create_group(text), public.join_group(text), public.delete_my_account()

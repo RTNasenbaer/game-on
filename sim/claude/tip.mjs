@@ -34,11 +34,14 @@ if (arg === 'bracket') {
 } else {
   const round = Number(arg)
   const { data: ms } = await db.from('matches').select('id,p1,p2,best_of').eq('round', round).not('p1', 'is', null).not('p2', 'is', null).order('slot')
-  const rows = ms.map((m) => {
+  // Nur Spiele ohne bisherigen Tipp: bereits abgegebene Tipps werden nie nachträglich geändert
+  const { data: mine } = await db.from('tips').select('match_id').eq('user_id', ME)
+  const done = new Set(mine.map((t) => t.match_id))
+  const rows = ms.filter((m) => !done.has(m.id)).map((m) => {
     const p = pSet(m.p1, m.p2), fav = p >= 0.5, need = (m.best_of + 1) / 2, k = bestScore(fav ? p : 1 - p, need)
     console.log(`${m.id}  ${name.get(fav ? m.p1 : m.p2)} ${need}:${k} gegen ${name.get(fav ? m.p2 : m.p1)}  (Satz-p ${(fav ? p : 1 - p).toFixed(2)})`)
     return { user_id: ME, match_id: m.id, winner: fav ? m.p1 : m.p2, s1: fav ? need : k, s2: fav ? k : need }
   })
-  const { error } = await db.from('tips').upsert(rows)
-  console.log(error ?? `${rows.length} Tipps für Runde ${round} gespeichert`)
+  const { error } = rows.length ? await db.from('tips').insert(rows) : { error: null }
+  console.log(error ?? `${rows.length} neue Tipps für Runde ${round} gespeichert (${done.size} schon vorher)`)
 }

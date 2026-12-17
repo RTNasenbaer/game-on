@@ -3,11 +3,36 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import type { Match, Player } from '../lib/types'
-import { fmtCountdown, fmtDay, fmtTime, DEFAULT_SCORING, matchState, pointsFor, roundKey, scoreOptions, tipPoints } from '../lib/darts'
+import { eliminated, fmtCountdown, fmtDay, fmtTime, DEFAULT_SCORING, matchState, pickState, pointsFor, roundKey, scoreOptions, tipPoints } from '../lib/darts'
 import { useI18n } from '../lib/i18n'
 import { countryName } from '../lib/flags'
 import { Avatar } from './Avatar'
 import { pushBackHandler } from '../lib/native'
+
+/**
+ * Was der eigene Tipp-Baum für dieses Spiel vorhersagt. Fälle: Spieler steht im Spiel (offen,
+ * gewonnen, verloren), Spieler ist schon vorher ausgeschieden, Spieler kann das Spiel noch
+ * erreichen (Paarung offen). Kein Baum-Tipp: nichts anzeigen.
+ */
+function BracketLine({ m, pick, winner }: { m: Match; pick: string; winner: string | null }) {
+  const { players, matches } = useStore()
+  const { t } = useI18n()
+  const name = players.get(pick)?.name ?? '?'
+  const state = pickState(matches, eliminated(matches), m.id, pick)
+  const plays = pick === m.p1 || pick === m.p2
+  const [text, tone] =
+    state === 'ok' ? [t('sheet.bracketWon', { name, pts: DEFAULT_SCORING.bracket_points[m.round - 1] }), 'bg-double/15 text-chalk ring-double/40']
+    : state === 'no' ? [t(plays ? 'sheet.bracketLost' : 'sheet.bracketOut', { name }), 'bg-miss/10 text-chalk ring-miss/40']
+    : state === 'out' ? [t('sheet.bracketOut', { name }), 'bg-miss/10 text-chalk ring-miss/40']
+    : [t(plays || !m.p1 || !m.p2 ? 'sheet.bracketPick' : 'sheet.bracketOut', { name }), 'bg-board text-chalk ring-white/10']
+  const differs = !m.winner && plays && winner != null && winner !== pick
+  return (
+    <div className={`mx-5 mb-4 rounded-xl px-4 py-2.5 text-sm ring-1 ${tone}`}>
+      <span className="text-wire">{t('sheet.bracketLabel')} </span>{text}
+      {differs && <span className="block text-xs text-wire">{t('sheet.bracketDiffers')}</span>}
+    </div>
+  )
+}
 
 type OtherTip = { user_id: string; winner: string; s1: number | null; s2: number | null; name: string }
 
@@ -28,7 +53,7 @@ function PlayerHead({ p, score, win }: { p: Player | undefined; score: number | 
 }
 
 export function MatchSheet({ match, onClose }: { match: Match; onClose: () => void }) {
-  const { players, tips, session, saveTip, deleteTip, now } = useStore()
+  const { players, tips, session, saveTip, deleteTip, now, picks } = useStore()
   const { t, lang, locale } = useI18n()
   const num = (v: number) => (lang === 'de' ? v.toFixed(2).replace('.', ',') : v.toFixed(2))
   const m = match
@@ -128,6 +153,8 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
           </div>
         )}
 
+        {session && picks[m.id] && <BracketLine m={m} pick={picks[m.id]} winner={st === 'open' ? winner : mine?.winner ?? null} />}
+
         {/* Tippen */}
         {st === 'open' && (
           session ? (
@@ -142,6 +169,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
                   <button key={p.id} aria-pressed={winner === p.id} onClick={() => { setWinner(p.id); setMsg(null) }}
                     className={`rounded-xl px-3 py-3 font-semibold transition-colors ${winner === p.id ? 'bg-treble text-white' : 'bg-board-2 ring-1 ring-white/10'}`}>
                     {p.name}
+                    {picks[m.id] === p.id && <span className={`ml-1.5 rounded-md px-1.5 py-0.5 align-middle text-[11px] font-bold ${winner === p.id ? 'bg-white text-treble' : 'bg-felt text-chalk'}`}>{t('sheet.bracketBadge')}</span>}
                   </button>
                 ))}
               </div>
@@ -217,7 +245,7 @@ export function MatchSheet({ match, onClose }: { match: Match; onClose: () => vo
         )}
 
         {(p1?.photo_page || p2?.photo_page) && (
-          <p className="px-5 pb-5 text-[11px] text-wire/70">
+          <p className="px-5 pb-5 text-[11px] text-wire">
             {t('sheet.photos')}{' '}{[p1, p2].filter((p) => p?.photo_page).map((p, i) => (
               <span key={p!.id}>{i > 0 && ' · '}{p!.name}:{' '}
                 <a className="underline" href={p!.photo_page!} target="_blank" rel="noreferrer">{p!.photo_author || 'Wikimedia Commons'}</a>

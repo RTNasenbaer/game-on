@@ -93,3 +93,36 @@ test('Turnierbaum: andere Schreibweise ab Runde 2 erzeugt keinen Geister-Spieler
   assert.ok(!players.some((p) => p.id === 'robert-owen'));
   assert.ok(matches.some((m) => m.round === 2 && (m.p1 === 'rob-owen' || m.p2 === 'rob-owen')));
 });
+
+test('Spielplan: werden echte Paarungen eingetragen, aktualisiert das nur die bestehenden Spiele', () => {
+  const before = build(text);
+  const name = new Map(before.players.map((p) => [p.id, p.name]));
+  // zwei bekannte Paarungen aus Runde 2, die noch geschätzt sind
+  const [a, b] = before.matches.filter((m) => m.round === 2 && m.p1 && m.p2 && m.start_estimated);
+  if (!b) return; // nur prüfbar, solange es geschätzte Paarungen gibt
+  const fill = (t, no, m, score = '') => t.replace(
+    new RegExp(`(\\n\\| '''${no}''' \\|\\|(?: rowspan="\\d+" \\| 2 \\|\\|)?) style="text-align:center;" \\|  \\|\\|  \\|\\| style="text-align:center;" \\|  \\|\\|`),
+    `$1 style="text-align:center;" | [[${name.get(m.p1)}]] || ${score} || style="text-align:center;" | ${name.get(m.p2)} ||`);
+  // a in Spiel 72 (20.12. abends), b in Spiel 81 (22.12. nachmittags), so wie Wikipedia es einträgt
+  const t2 = fill(fill(text, 72, a), 81, b);
+  assert.notEqual(t2, text, 'Zeilen gefüllt');
+  const after = build(t2);
+  assert.equal(after.matches.length, 127, 'keine neuen Spiele');
+  assert.equal(after.players.length, before.players.length, 'keine neuen Spieler');
+  const A = after.matches.find((m) => m.id === a.id), B = after.matches.find((m) => m.id === b.id);
+  assert.deepEqual([A.start_time, A.start_estimated, A.match_no], ['2026-12-20T19:00:00.000Z', false, 72]);
+  assert.deepEqual([B.start_time, B.start_estimated, B.match_no], ['2026-12-22T12:30:00.000Z', false, 81]);
+  assert.equal(after.matches.filter((m) => m.match_no === 72 || m.match_no === 81).length, 2, 'Spielnummer nur einmal vergeben');
+  // die übrigen geschätzten Spiele bleiben beim frühesten freien Termin
+  const rest = after.matches.filter((m) => m.round === 2 && m.start_estimated);
+  assert.ok(rest.every((m) => m.start_time === '2026-12-20T12:30:00.000Z'));
+  // Spiele, deren Paarung im Baum, aber noch nicht im Spielplan steht, wechseln nicht die Position
+  for (const m of after.matches) {
+    const old = before.matches.find((x) => x.id === m.id);
+    assert.deepEqual([m.p1, m.p2], [old.p1, old.p2], `${m.id} unverändert besetzt`);
+  }
+  // Ergebnis in der echten Zeile wird übernommen, sobald es da ist
+  const t3 = fill(text, 72, a, '{{dart score|3|1}}');
+  const C = build(t3).matches.find((m) => m.id === a.id);
+  assert.deepEqual([C.s1, C.s2, C.winner], [3, 1, a.p1]);
+});
