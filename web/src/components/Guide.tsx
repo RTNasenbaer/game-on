@@ -98,7 +98,8 @@ function useDialog(onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
-    ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    // Fokus ohne Scrollen: sonst springt ein langes Pop-up auf kleinen Bildschirmen ans Ende
+    ref.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
       if (e.key !== 'Tab' || !ref.current) return

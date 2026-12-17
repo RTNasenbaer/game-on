@@ -15,10 +15,10 @@ export function LogoMark({ className = 'size-9' }: { className?: string }) {
 export function Logo() {
   const { t } = useI18n()
   return (
-    <span className="flex items-center gap-2.5">
-      <LogoMark className="size-9 shrink-0" />
+    <span className="flex items-center gap-2 min-[380px]:gap-2.5">
+      <LogoMark className="size-8 shrink-0 min-[380px]:size-9" />
       <span className="leading-none">
-        <span className="block font-display text-[28px] font-black">Game On!</span>
+        <span className="block whitespace-nowrap font-display text-[22px] font-black min-[380px]:text-[28px]">Game On!</span>
         <span className="hidden whitespace-nowrap text-[11px] text-wire min-[380px]:block">{t('app.subtitle')}</span>
       </span>
     </span>

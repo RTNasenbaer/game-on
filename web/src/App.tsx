@@ -28,16 +28,16 @@ function Shell() {
   return (
     <div className="min-h-dvh">
       <header className="pt-safe sticky top-0 z-30 border-b hairline bg-felt/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl 3xl:max-w-[1720px] items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl 3xl:max-w-[1720px] items-center justify-between gap-2 px-3 py-3 min-[380px]:gap-3 min-[380px]:px-4">
           <NavLink to="/" aria-label={t('app.home')}><Logo /></NavLink>
           <nav className="hidden gap-1 md:flex" aria-label={t('nav.main')}>
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end className={item}>{t(n.key)}</NavLink>)}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 min-[380px]:gap-2">
             <NavLink to="/hilfe" aria-label={t('nav.help')} title={t('nav.help')}
-              className={({ isActive }) => `grid size-10 place-items-center rounded-xl font-display text-xl font-black ${isActive ? 'bg-chalk text-felt' : 'bg-board'}`}>?</NavLink>
+              className={({ isActive }) => `grid size-9 place-items-center rounded-xl font-display min-[380px]:size-10 text-xl font-black ${isActive ? 'bg-chalk text-felt' : 'bg-board'}`}>?</NavLink>
             <LangSwitch />
-            <NavLink to="/konto" className="max-w-36 truncate rounded-xl bg-board px-3 py-2 text-sm font-semibold">
+            <NavLink to="/konto" className="max-w-36 truncate rounded-xl bg-board px-2.5 py-2 text-sm font-semibold min-[380px]:px-3">
               {session ? (displayName ?? t('nav.account')) : t('nav.login')}
             </NavLink>
           </div>
