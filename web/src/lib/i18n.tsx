@@ -18,6 +18,7 @@ const de = {
   'nav.leaderboard': 'Rangliste',
   'nav.groups': 'Gruppen',
   'nav.print': 'Drucken',
+  'nav.help': 'Hilfe & Neuigkeiten',
   'nav.login': 'Anmelden',
   'nav.account': 'Konto',
 
@@ -298,6 +299,7 @@ const en: Record<Key, string> = {
   'nav.leaderboard': 'Standings',
   'nav.groups': 'Groups',
   'nav.print': 'Print',
+  'nav.help': 'Help & news',
   'nav.login': 'Log in',
   'nav.account': 'Account',
 

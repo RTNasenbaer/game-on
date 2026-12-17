@@ -86,7 +86,7 @@ function PrivacyDe() {
     <p><b className="text-chalk">Speicherdauer:</b> Deine Daten bleiben gespeichert, bis du dein Konto löschst. Das geht jederzeit selbst unter „Konto“ und entfernt alle Tipps, deinen Tipp-Baum und die Gruppen, die du gegründet hast. Wird das Tippspiel eingestellt, werden alle Daten gelöscht.</p>
 
     <H3>5. Speicherung im Browser</H3>
-    <p>Wir setzen keine Cookies. Im lokalen Speicher deines Browsers bzw. der App werden nur abgelegt: deine Anmeldung (damit du angemeldet bleibst), die gewählte Sprache, ob du den App-Hinweis ausgeblendet hast und ein offener Einladungslink. Diese Speicherung ist für die von dir gewünschten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).</p>
+    <p>Wir setzen keine Cookies. Im lokalen Speicher deines Browsers bzw. der App werden nur abgelegt: deine Anmeldung (damit du angemeldet bleibst), die gewählte Sprache, ob du den App-Hinweis ausgeblendet hast, ein offener Einladungslink sowie welche Neuigkeiten, Tour-Schritte und Tipps du schon gesehen hast (damit sie nicht ständig wiederkommen). Diese Speicherung ist für die von dir gewünschten Funktionen unbedingt erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).</p>
 
     <H3>6. Spielerfotos und Turnierdaten</H3>
     <p>Turnierdaten stammen aus der Wikipedia, Spielerfotos aus Wikimedia Commons. Die Fotos sind auf unserem eigenen Speicher bei Supabase abgelegt. Beim Aufruf der Seite baut dein Gerät daher keine Verbindung zu Wikimedia auf. Erst wenn du einen Quellenlink anklickst, verlässt du Game On!.</p>
@@ -133,7 +133,7 @@ function PrivacyEn() {
     <p><b className="text-chalk">How long:</b> Until you delete your account, which you can do anytime under "Account". This removes all your tips, your bracket and the groups you created. If the game is shut down, all data is deleted.</p>
 
     <H3>5. Browser storage</H3>
-    <p>We use no cookies. Your browser's or the app's local storage only holds your login session, your language, whether you hid the app note, and a pending invite link. This is strictly necessary for the features you use (§ 25(2) no. 2 TDDDG).</p>
+    <p>We use no cookies. Your browser's or the app's local storage only holds your login session, your language, whether you hid the app note, a pending invite link, and which news, tour steps and tips you have already seen (so they don’t keep coming back). This is strictly necessary for the features you use (§ 25(2) no. 2 TDDDG).</p>
 
     <H3>6. Player photos and tournament data</H3>
     <p>Tournament data comes from Wikipedia, player photos from Wikimedia Commons. The photos are stored on our own Supabase storage, so your device does not connect to Wikimedia. You only leave Game On! when you click a source link.</p>
@@ -199,6 +199,7 @@ export function LegalLinks({ className = '' }: { className?: string }) {
   const link = 'underline-offset-2 hover:underline'
   return (
     <nav className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-wire/80 ${className}`} aria-label={en ? 'Legal' : 'Rechtliches'}>
+      <Link className={`${link} font-semibold text-chalk`} to="/hilfe">{en ? 'Help & news' : 'Hilfe & Neuigkeiten'}</Link>
       <Link className={link} to="/rechtliches?s=impressum">{en ? 'Legal notice' : 'Impressum'}</Link>
       <Link className={link} to="/rechtliches?s=datenschutz">{en ? 'Privacy' : 'Datenschutz'}</Link>
       <Link className={link} to="/rechtliches?s=bildnachweise">{en ? 'Image credits' : 'Bildnachweise'}</Link>

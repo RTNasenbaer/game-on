@@ -52,7 +52,7 @@ export function MatchCard({ m, players, tip, now, onOpen }: { m: Match; players:
           <span className="text-wire">{t('card.notTipped')}</span>
         ) : st === 'open' ? (
           tip ? (<><span className="text-wire">{t('card.yourTip')}</span><b>{tipText}</b><span className="ml-auto text-xs text-wire">{m.start_time ? fmtCountdown(m.start_time, t, now) : ''}</span></>)
-            : (<><span className="font-semibold text-treble">{t('card.tipNow')}</span><span className="ml-auto text-xs text-wire">{m.start_time ? fmtCountdown(m.start_time, t, now) : ''}</span></>)
+            : (<><span className="font-semibold text-miss">{t('card.tipNow')}</span><span className="ml-auto text-xs text-wire">{m.start_time ? fmtCountdown(m.start_time, t, now) : ''}</span></>)
         ) : st === 'waiting' ? (
           <span className="text-wire">{t('card.waiting')}</span>
         ) : (

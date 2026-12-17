@@ -10,6 +10,8 @@ import Account from './pages/Account'
 import Join from './pages/Join'
 import Print from './pages/Print'
 import Legal, { LegalLinks } from './pages/Legal'
+import Help from './pages/Help'
+import { GuideProvider, PageHint } from './components/Guide'
 
 const NAV: { to: string; key: Key; icon: string; mobile: boolean }[] = [
   { to: '/', key: 'nav.matches', icon: 'M4 6h16M4 12h16M4 18h10', mobile: true },
@@ -32,6 +34,8 @@ function Shell() {
             {NAV.map((n) => <NavLink key={n.to} to={n.to} end className={item}>{t(n.key)}</NavLink>)}
           </nav>
           <div className="flex items-center gap-2">
+            <NavLink to="/hilfe" aria-label={t('nav.help')} title={t('nav.help')}
+              className={({ isActive }) => `grid size-10 place-items-center rounded-xl font-display text-xl font-black ${isActive ? 'bg-chalk text-felt' : 'bg-board'}`}>?</NavLink>
             <LangSwitch />
             <NavLink to="/konto" className="max-w-36 truncate rounded-xl bg-board px-3 py-2 text-sm font-semibold">
               {session ? (displayName ?? t('nav.account')) : t('nav.login')}
@@ -42,6 +46,7 @@ function Shell() {
 
       <main className="mx-auto max-w-6xl 3xl:max-w-[1720px] px-4 pt-6 pb-28 md:pb-12">
         {error && <p role="alert" className="mb-4 rounded-xl bg-treble/20 p-3 text-sm">{t(error)}</p>}
+        {ready && <PageHint />}
         {!ready ? <p className="text-wire">{t('app.loading')}</p> : (
           <Routes>
             <Route path="/" element={<Matches />} />
@@ -52,6 +57,7 @@ function Shell() {
             <Route path="/beitreten/:code" element={<Join />} />
             <Route path="/druck" element={<Print />} />
             <Route path="/rechtliches" element={<Legal />} />
+            <Route path="/hilfe" element={<Help />} />
             <Route path="*" element={<Matches />} />
           </Routes>
         )}
@@ -84,7 +90,9 @@ export default function App() {
     <HashRouter>
       <I18nProvider>
         <StoreProvider>
-          <Shell />
+          <GuideProvider>
+            <Shell />
+          </GuideProvider>
         </StoreProvider>
       </I18nProvider>
     </HashRouter>

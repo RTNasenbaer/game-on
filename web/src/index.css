@@ -32,7 +32,9 @@ body {
 .live-dot { animation: pulse-dot 1.4s infinite; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } }
 .sheet-in { animation: sheet-up .18s ease-out; }
-@media (prefers-reduced-motion: reduce) { .live-dot, .sheet-in { animation: none; } }
+@keyframes dart-fly { from { transform: translate(28px, -28px); opacity: 0; } 70% { opacity: 1; } 85% { transform: translate(-1px, 1px); } }
+.dart-in { animation: dart-fly .55s cubic-bezier(.2,.8,.3,1.2) .15s both; }
+@media (prefers-reduced-motion: reduce) { .live-dot, .sheet-in, .dart-in { animation: none; } }
 
 /* Turnierbaum-Linien */
 .br-col { display: flex; flex-direction: column; }

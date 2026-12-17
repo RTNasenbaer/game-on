@@ -39,6 +39,9 @@ Ergebnisse kommen automatisch, Punkte werden live verteilt.
 | 🖨️ **Drucken & PDF** | Turnierbaum auf A3 oder A4: leer zum Ausfüllen mit Stift, mit echten Ergebnissen oder mit deinem eigenen Tipp-Baum. |
 | 📱 **Überall** | Handy, Tablet und PC. Dazu eine Android-App, die sich mit jedem Website-Update automatisch aktualisiert. |
 | 🌍 **Zweisprachig** | Deutsch und Englisch, je nach Geräteeinstellung oder per Umschalter. |
+| 💡 **Hilfe & Neuigkeiten** | Hilfe-Seite (das **?** oben) mit allen Funktionen und dem Changelog. Neue Spieler bekommen eine freiwillige Tour oder Tipps beim ersten Besuch jeder Seite, bekannte Spieler einmal das neueste Update als Pop-up. |
+
+**Neues Update ankündigen:** oben in [`web/src/lib/changelog.ts`](web/src/lib/changelog.ts) einen Eintrag mit neuer `id` (Datum) und 3–4 `highlights` einfügen. Jeder Spieler sieht dann beim nächsten Öffnen genau dieses eine Pop-up, ältere nie.
 
 <table>
 <tr>
