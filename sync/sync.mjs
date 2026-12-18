@@ -89,6 +89,8 @@ const parseScore = (s) => {
 /** Spielerzelle im Spielplan, z. B. „'''[[Joe Cullen (darts player)|Joe Cullen]]''' 96.96“ oder „Greg Ritchie 93.94“. */
 const parsePlayerCell = (s) => {
   s = (s || '').replace(/^\s*style="[^"]*"\s*\|/, '');
+  // Neueres Format: {{PDCFlag|Name|avg=96.96|b=1}}, Name und Average stehen in der Vorlage
+  if (/\{\{PDCFlag/.test(s)) { const t = parseTeam(s); return { name: t?.name || null, avg: t?.avg ?? null }; }
   const avg = (s || '').replace(/'''?/g, '').match(/\s(\d{2,3}\.\d{1,2})\s*$/);
   const { name } = parseLink((s || '').replace(/\s\d{2,3}\.\d{1,2}\s*$/, ''));
   return { name: name || null, avg: avg ? +avg[1] : null };
@@ -144,6 +146,20 @@ function parseTeam(raw) {
   return { name, link, flag: named.flag || null, avg: toNum(named.avg) };
 }
 
+/** Tabellenzeile an „||“ trennen, aber nicht innerhalb von {{…}} oder [[…]] (dort kommt „||“ als Tippfehler vor). */
+export function splitCells(row) {
+  const out = []; let depth = 0; let cur = '';
+  for (let i = 0; i < row.length; i++) {
+    const two = row.slice(i, i + 2);
+    if (two === '{{' || two === '[[') { depth++; cur += two; i++; continue; }
+    if ((two === '}}' || two === ']]') && depth > 0) { depth--; cur += two; i++; continue; }
+    if (two === '||' && depth === 0) { out.push(cur.trim()); cur = ''; i++; continue; }
+    cur += row[i];
+  }
+  out.push(cur.trim());
+  return out;
+}
+
 /** Spielplan: Datum, Sessionzeit, Runde, Spieler, Ergebnis, Sätze. */
 export function parseSchedule(text) {
   const start = text.indexOf('==Schedule==');
@@ -160,7 +176,7 @@ export function parseSchedule(text) {
     if (s) { time = [+s[1], +s[2]]; continue; }
     const r = line.match(/^\|\s*'''(\d+)'''\s*\|\|(.*)$/);
     if (!r || !date || !time) continue;
-    let cols = r[2].split('||').map((c) => c.trim());
+    let cols = splitCells(r[2]);
     const rc = cols[0].replace(/^rowspan="\d+"\s*\|/, '').replace(/'''/g, '').trim();
     if (/^(\d|QF|SF|F)$/i.test(rc)) { round = ROUND_CODES[rc.toUpperCase()]; cols = cols.slice(1); }
     if (!round) continue;

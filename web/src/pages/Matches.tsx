@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { dayKey, fmtDay, matchState, roundKey } from '../lib/darts'
 import { useI18n } from '../lib/i18n'
@@ -34,6 +34,18 @@ export default function Matches() {
   const openCount = [...matches.values()].filter((m) => matchState(m, now) === 'open' && !tips.has(m.id)).length
   const openMatch = openId ? matches.get(openId) : null
 
+  // Gewählten Tag in der Leiste mittig halten: beim Öffnen sofort, danach weich.
+  // So startet man auf dem Handy bei „Heute“ und kann in beide Richtungen wischen.
+  const bar = useRef<HTMLDivElement>(null)
+  const centered = useRef(false)
+  useEffect(() => {
+    const el = bar.current, tab = el?.querySelector<HTMLElement>('[aria-selected="true"]')
+    if (!el || !tab) return
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollTo({ left: tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2, behavior: centered.current && !reduce ? 'smooth' : 'instant' })
+    centered.current = true
+  }, [active, days.length])
+
   return (
     <div>
       <AppBanner />
@@ -42,7 +54,7 @@ export default function Matches() {
         {session && openCount > 0 && <p className="text-sm text-wire">{t('matches.openNoTip', { n: openCount })}</p>}
       </div>
 
-      <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t('matches.day')}>
+      <div ref={bar} className="relative -mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1" role="tablist" aria-label={t('matches.day')}>
         {days.map(([k, ms]) => (
           <button key={k} role="tab" aria-selected={active === k} onClick={() => setDay(k)}
             className={`shrink-0 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${active === k ? 'bg-chalk text-felt' : 'bg-board text-chalk'}`}>

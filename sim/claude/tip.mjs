@@ -7,7 +7,10 @@ const R = JSON.parse(readFileSync(new URL('./ratings.json', import.meta.url)))
 const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, { auth: { persistSession: false } })
 const { data: players } = await db.from('players').select('id,name')
 const name = new Map(players.map((p) => [p.id, p.name]))
-const rating = (id) => { const r = R[name.get(id)]; if (r == null) throw new Error('kein Rating: ' + name.get(id)); return r }
+// Namen ohne Akzente und Apostroph-Varianten vergleichen (Wikipedia schreibt mal „Suljović“, mal „Suljovic“)
+const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/[’']/g, "'").toLowerCase()
+const RN = new Map(Object.entries(R).map(([k, v]) => [norm(k), v]))
+const rating = (id) => { const r = RN.get(norm(name.get(id))); if (r == null) throw new Error('kein Rating: ' + name.get(id)); return r }
 const pSet = (a, b) => 1 / (1 + Math.exp(-(rating(a) - rating(b)) / 18))
 const binom = (n, k) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (n - 1 + i)) / i; return c }
 /** Satzergebnis mit höchstem Erwartungswert: exakt +2, knapp (±1) +1 */

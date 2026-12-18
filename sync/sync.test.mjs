@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { build } from './sync.mjs';
+import { build, parseSchedule, splitCells } from './sync.mjs';
 
 const text = JSON.parse(readFileSync(process.env.WIKI_JSON, 'utf8')).parse.wikitext;
 
@@ -102,27 +102,45 @@ test('Spielplan: werden echte Paarungen eingetragen, aktualisiert das nur die be
   if (!b) return; // nur prüfbar, solange es geschätzte Paarungen gibt
   const fill = (t, no, m, score = '') => t.replace(
     new RegExp(`(\\n\\| '''${no}''' \\|\\|(?: rowspan="\\d+" \\| 2 \\|\\|)?) style="text-align:center;" \\|  \\|\\|  \\|\\| style="text-align:center;" \\|  \\|\\|`),
-    `$1 style="text-align:center;" | [[${name.get(m.p1)}]] || ${score} || style="text-align:center;" | ${name.get(m.p2)} ||`);
-  // a in Spiel 72 (20.12. abends), b in Spiel 81 (22.12. nachmittags), so wie Wikipedia es einträgt
-  const t2 = fill(fill(text, 72, a), 81, b);
+    `$1 {{PDCFlag|${name.get(m.p1)}|avg=}} || ${score} || {{PDCFlag|${name.get(m.p2)}||avg=}} ||`);
+  // a und b in die ersten beiden noch leeren Zeilen der 2. Runde, so wie Wikipedia es einträgt
+  // (b mit dem Tippfehler „Name||avg“, der auf der echten Seite vorkommt)
+  const empty = parseSchedule(text).filter((x) => x.round === 2 && !x.p1 && !x.p2);
+  const [ea, eb] = empty;
+  const t2 = fill(fill(text, ea.no, a), eb.no, b);
   assert.notEqual(t2, text, 'Zeilen gefüllt');
   const after = build(t2);
   assert.equal(after.matches.length, 127, 'keine neuen Spiele');
   assert.equal(after.players.length, before.players.length, 'keine neuen Spieler');
   const A = after.matches.find((m) => m.id === a.id), B = after.matches.find((m) => m.id === b.id);
-  assert.deepEqual([A.start_time, A.start_estimated, A.match_no], ['2026-12-20T19:00:00.000Z', false, 72]);
-  assert.deepEqual([B.start_time, B.start_estimated, B.match_no], ['2026-12-22T12:30:00.000Z', false, 81]);
-  assert.equal(after.matches.filter((m) => m.match_no === 72 || m.match_no === 81).length, 2, 'Spielnummer nur einmal vergeben');
+  assert.deepEqual([A.start_time, A.start_estimated, A.match_no], [ea.start, false, ea.no]);
+  assert.deepEqual([B.start_time, B.start_estimated, B.match_no], [eb.start, false, eb.no]);
+  assert.equal(after.matches.filter((m) => m.match_no === ea.no || m.match_no === eb.no).length, 2, 'Spielnummer nur einmal vergeben');
   // die übrigen geschätzten Spiele bleiben beim frühesten freien Termin
+  const freeStart = empty.slice(2).map((x) => x.start).sort()[0];
   const rest = after.matches.filter((m) => m.round === 2 && m.start_estimated);
-  assert.ok(rest.every((m) => m.start_time === '2026-12-20T12:30:00.000Z'));
+  assert.ok(rest.every((m) => m.start_time === freeStart), 'Rest beim frühesten freien Termin');
   // Spiele, deren Paarung im Baum, aber noch nicht im Spielplan steht, wechseln nicht die Position
   for (const m of after.matches) {
     const old = before.matches.find((x) => x.id === m.id);
     assert.deepEqual([m.p1, m.p2], [old.p1, old.p2], `${m.id} unverändert besetzt`);
   }
   // Ergebnis in der echten Zeile wird übernommen, sobald es da ist
-  const t3 = fill(text, 72, a, '{{dart score|3|1}}');
+  const t3 = fill(text, ea.no, a, '{{dart score|3|1}}');
   const C = build(t3).matches.find((m) => m.id === a.id);
   assert.deepEqual([C.s1, C.s2, C.winner], [3, 1, a.p1]);
+});
+
+test('Spielplan: Vorlagen-Format und Tippfehler „Name||avg“', () => {
+  const snippet = `==Schedule==
+{{hidden begin|title=Monday, 14 December 2026}}
+|+ '''Evening session (19:00 [[Greenwich Mean Time|GMT]])'''
+|-
+| '''21''' || rowspan="4" | 1 || {{PDCFlag|Kim Huybrechts||avg=86.93}} || {{dart score|0|3}} || '''{{PDCFlag|Haruki Muramatsu|avg=92.46|b=1}}''' || {{dart score|2|3}} || {{dart score|0|3}} || {{dart score|1|3}} || colspan=2{{n/a}}
+|}
+==Draw==`;
+  const [r] = parseSchedule(snippet);
+  assert.deepEqual([r.no, r.round, r.p1, r.p2, r.avg1, r.avg2, r.s1, r.s2, r.sets.length], [21, 1, 'Kim Huybrechts', 'Haruki Muramatsu', 86.93, 92.46, 0, 3, 3]);
+  assert.equal(r.start, '2026-12-14T19:00:00.000Z');
+  assert.deepEqual(splitCells('a || {{X|b||c}} || [[d|e]]'), ['a', '{{X|b||c}}', '[[d|e]]']);
 });
