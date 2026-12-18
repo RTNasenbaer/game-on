@@ -16,7 +16,8 @@
   --font-sans: "Public Sans Variable", system-ui, sans-serif;
 }
 
-html { background: var(--color-felt); color-scheme: dark; }
+/* Nie seitlich verschiebbar: ragt etwas über, wird es abgeschnitten statt die Seite breiter zu machen */
+html { background: var(--color-felt); color-scheme: dark; overflow-x: clip; }
 body {
   margin: 0; min-height: 100dvh; color: var(--color-chalk); font-family: var(--font-sans);
   background: var(--color-felt) radial-gradient(circle at 90% -20%, rgb(215 38 61 / .16), transparent 45%) no-repeat;

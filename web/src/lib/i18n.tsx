@@ -599,7 +599,7 @@ export function LangSwitch({ className = '' }: { className?: string }) {
   const { lang, setLang, t } = useI18n()
   return (
     <button onClick={() => setLang(lang === 'de' ? 'en' : 'de')} aria-label={t('app.switchLang')} title={t('app.switchLang')}
-      className={`rounded-xl px-2.5 py-2 text-sm font-semibold text-wire ring-1 ring-wire/40 hover:text-chalk ${className}`}>
+      className={`shrink-0 rounded-xl px-2.5 py-2 text-sm font-semibold text-wire ring-1 ring-wire/40 hover:text-chalk ${className}`}>
       {lang === 'de' ? 'EN' : 'DE'}
     </button>
   )
